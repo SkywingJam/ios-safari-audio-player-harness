@@ -1,0 +1,3 @@
+#!/bin/sh
+# Player harness (recording judge). See harness/README.md.
+exec node "$(dirname "$0")/lib/verify.mjs" "$@"

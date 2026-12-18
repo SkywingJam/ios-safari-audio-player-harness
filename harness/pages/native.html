@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness: native audio</title>
+<style>body{font:14px -apple-system,sans-serif;margin:60px 16px;background:#16172e;color:#f4efdf}</style>
+</head>
+<body>
+<h1>Native &lt;audio&gt; (negative control)</h1>
+<p>No Web Audio, no PEQ. Seeks write currentTime directly. Used to check that the harness reports no stale audio where none is expected.</p>
+<script src="rph-common.js"></script>
+<script>
+(() => {
+  'use strict';
+  let el = null, metaAt = 0;
+  /* iOS does not buffer past metadata before play: after 3 s at HAVE_METADATA, call it ready
+     (the extra buffering then shows up, truthfully, in the start latency). */
+  const ready = () => !!el && (el.readyState >= 3 || (el.readyState >= 1 && metaAt && performance.now() - metaAt > 3000));
+  window.playerControl = {
+    version: 1,
+    capabilities: { peq: false },
+    pageReady() { return true; },
+    load(url, opts) {
+      metaAt = 0;
+      el = new Audio();
+      el.addEventListener('loadedmetadata', () => { metaAt = performance.now(); });
+      el.preload = 'auto';
+      el.src = url || '/media/0';
+      if (opts && opts.startAt) el.addEventListener('loadedmetadata', () => { el.currentTime = opts.startAt; }, { once: true });
+      el.load();
+      return new Promise((resolve, reject) => { const t = setInterval(() => { if (ready()) { clearInterval(t); resolve(); } }, 100); el.addEventListener('error', () => { clearInterval(t); reject(new Error('media error ' + (el.error && el.error.code))); }, { once: true }); });
+    },
+    play() { return el.play(); },
+    pause() { el.pause(); },
+    seek(t) { el.currentTime = t; },
+    setPeq() { throw new Error('PEQ not supported by this page'); },
+    state() { return el ? { ready: ready(), readyState: el.readyState, paused: el.paused, currentTime: el.currentTime, duration: el.duration } : { ready: false }; }
+  };
+})();
+</script>
+</body>
+</html>

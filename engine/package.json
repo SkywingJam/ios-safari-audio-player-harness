@@ -1,0 +1,16 @@
+{
+  "name": "player-engine",
+  "private": true,
+  "type": "module",
+  "description": "Gapless, PEQ-capable audio player engine for iOS Safari: JS PEQ -> WebCodecs AAC -> fMP4 -> ManagedMediaSource -> <audio>",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "node tools/demo.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

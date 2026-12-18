@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness: plain native audio (lock-screen control test)</title>
+<style>body{font:14px -apple-system,sans-serif;margin:60px 16px 180px;background:#16172e;color:#f4efdf} audio{width:100%;margin:16px 0}</style>
+</head>
+<body>
+<h1>Plain native &lt;audio&gt;</h1>
+<p>The element is in the document with native controls. No Media Session action handlers are registered (only metadata), so the system controls the element directly from the lock screen. Used to check whether a paused page can be resumed from the lock screen without any keep-alive.</p>
+<audio id="player" controls preload="auto"></audio>
+<script src="rph-common.js"></script>
+<script>
+(() => {
+  'use strict';
+  const el = document.getElementById('player');
+  let metaAt = 0;
+  el.addEventListener('loadedmetadata', () => { metaAt = performance.now(); });
+  const ready = () => !!el.src && (el.readyState >= 3 || (el.readyState >= 1 && metaAt && performance.now() - metaAt > 3000));
+  window.playerControl = {
+    version: 1,
+    capabilities: { peq: false, mediaSessionHandlers: false },
+    pageReady() { return true; },
+    load(url, opts) {
+      metaAt = 0;
+      el.src = url || '/media/0';
+      if (opts && opts.startAt) el.addEventListener('loadedmetadata', () => { el.currentTime = opts.startAt; }, { once: true });
+      el.load();
+      // metadata only: the lock screen shows a title; no setActionHandler calls at all
+      try { if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: '原生对照', artist: 'Player harness' }); } catch (e) {}
+      return new Promise((resolve, reject) => { const t = setInterval(() => { if (ready()) { clearInterval(t); resolve(); } }, 100); el.addEventListener('error', () => { clearInterval(t); reject(new Error('media error ' + (el.error && el.error.code))); }, { once: true }); });
+    },
+    play() { return el.play(); },
+    pause() { el.pause(); },
+    seek(t) { el.currentTime = t; },
+    setPeq() { throw new Error('PEQ not supported by this page'); },
+    state() { return { ready: ready(), readyState: el.readyState, paused: el.paused, currentTime: el.currentTime, duration: el.duration }; }
+  };
+})();
+</script>
+</body>
+</html>

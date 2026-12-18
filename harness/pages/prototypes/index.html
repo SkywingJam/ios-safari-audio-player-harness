@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="播放器">
+<meta name="theme-color" content="#16172e">
+<title>播放器测试</title>
+<style>
+:root{--bg:#16172e;--surface:#1f2040;--line:#383951;--ink:#f4efdf;--muted:#b3afc7;--accent:#ead69b;--on-accent:#25243c;--tint:#33334a;--ok:#9fd8a8;--bad:#f2a7a0;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,"PingFang SC","Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 96px)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-family:"Songti SC",serif;font-size:22px;margin:4px 4px 0}
+h2{font-size:15px;margin:0 0 10px}
+.sub{font-size:12px;color:var(--muted);margin:2px 4px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spacer{flex:1}
+.muted{color:var(--muted);font-size:12px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;max-width:100%}
+.seg{display:flex;padding:3px;gap:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.seg button{flex:1;min-height:40px;padding:0 10px;border-radius:9px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-size:14px}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+input[type=range]{width:100%;height:36px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--surface)}
+.time{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.title{font-size:16px;font-weight:600;margin:6px 0 2px}
+.num{width:76px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px;text-align:right}
+canvas{width:100%;height:120px;display:block;border-radius:10px;background:var(--bg)}
+textarea{width:100%;min-height:150px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px;font-size:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right}
+.warn{color:var(--bad)}
+.good{color:var(--ok)}
+.check{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.check:first-of-type{border-top:0}
+.check p{flex:1;margin:0;font-size:13px;line-height:1.45}
+.check p small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.mark{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);font-size:16px;color:var(--muted)}
+.mark.pass[aria-pressed=true]{background:#2c4a35;color:var(--ok);border-color:var(--ok)}
+.mark.fail[aria-pressed=true]{background:#4a2c33;color:var(--bad);border-color:var(--bad)}
+#trace{max-height:280px;overflow:auto;font-size:11px;line-height:1.5;background:var(--bg);border-radius:10px;padding:8px}
+#trace div{white-space:pre-wrap;word-break:break-all}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:rgba(22,23,46,.82);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.bar .in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:6px}
+.bar .ic{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center}
+.bar .play{background:var(--accent);color:var(--on-accent);width:56px;height:56px;border-radius:28px}
+.bar .t{flex:1;min-width:0;font-size:12px;color:var(--muted);text-align:center}
+.bar .peq{min-width:72px;height:40px;border-radius:20px;border:1px solid var(--line);font-size:13px}
+.bar .peq.on{border-color:var(--accent);color:var(--accent)}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,10,24,.92);display:flex;align-items:center;justify-content:center;padding:24px}
+.overlay .box{max-width:360px;text-align:center}
+.overlay p{color:var(--muted);font-size:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>播放器 P0 测试</h1>
+    <p class="sub">路线 A：&lt;audio&gt; → Web Audio（Preamp + IIR）→ 输出。目标：无爆音、无可感知延迟。</p>
+    <p class="sub"><a href="probe.html" style="color:var(--accent)">管线能力探测（路线 D 可行性）›</a></p>
+  </div>
+
+  <section class="card">
+    <div class="row">
+      <select id="track" aria-label="测试音频"></select>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="倍速" id="rates"></div>
+    </div>
+    <div class="title" id="title">—</div>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="播放位置">
+    <div class="time mono"><span id="tCur">0:00</span><span id="tPreview"></span><span id="tDur">0:00</span></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" data-act="burst">连跳 5 次</button>
+      <button class="btn" data-act="seek0">回到 0:00</button>
+      <button class="btn" data-act="seekmid">跳到中间</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>PEQ</h2>
+    <div class="seg" role="group" aria-label="PEQ 配置" id="peqSeg">
+      <button data-peq="off">关（旁路）</button>
+      <button data-peq="A">A 测试配置</button>
+      <button data-peq="B">B 仅 Preamp</button>
+    </div>
+    <p class="muted" style="margin:8px 0">B 与 A 用同样的 −3.7 dB 预增益但不加滤波器，用来在响度一致的情况下对比滤波效果。</p>
+    <canvas id="curve" width="1060" height="240" aria-label="A 配置的频率响应曲线"></canvas>
+    <div class="row muted" style="margin-top:6px"><span id="peakInfo"></span><span class="spacer"></span><span id="clipInfo" class="mono"></span></div>
+    <div class="row" style="margin-top:10px">
+      <label class="muted" for="xfade">切换交叉淡化</label>
+      <input class="num mono" id="xfade" type="number" min="0" max="300" step="5" inputmode="numeric"><span class="muted">ms</span>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="淡化曲线" id="curveSeg">
+        <button data-curve="linear">线性</button>
+        <button data-curve="power">等功率</button>
+      </div>
+    </div>
+    <details style="margin-top:10px">
+      <summary class="muted">编辑 A 配置（Equalizer APO 文本）</summary>
+      <textarea id="profileA" spellcheck="false" autocapitalize="off"></textarea>
+      <div class="row"><button class="btn" data-act="applyA">应用 A</button><span class="muted" id="parseInfo"></span></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>跳转策略</h2>
+    <div class="seg" role="group" aria-label="跳转策略" id="seekSeg">
+      <button data-seek="reload">重建 load()</button>
+      <button data-seek="direct">直接跳转</button>
+      <button data-seek="duck">直接 + 遮音</button>
+    </div>
+    <p class="muted" style="margin:8px 0">重建：淡出 → load() 丢弃 WebKit 旧缓冲 → 定位 → 淡入。直接：只改 currentTime，用来对照旧音频回放。遮音：直接跳转后静音一段时间再淡入。</p>
+    <div class="row">
+      <label class="muted" for="duck">遮音时长</label>
+      <input class="num mono" id="duck" type="number" min="0" max="3000" step="50" inputmode="numeric"><span class="muted">ms</span>
+      <span class="spacer"></span>
+      <label class="muted" for="fade">播放/暂停淡入淡出</label>
+      <input class="num mono" id="fade" type="number" min="0" max="200" step="5" inputmode="numeric"><span class="muted">ms</span>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="muted"><input type="checkbox" id="pauseFlush"> 暂停时也重建（消除恢复时回放旧音频）</label>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <label class="muted" for="rewind">恢复时回退</label>
+      <input class="num mono" id="rewind" type="number" min="0" max="3000" step="50" inputmode="numeric"><span class="muted">ms</span>
+      <span class="spacer"></span>
+      <label class="muted" for="settle">淡入前等待</label>
+      <input class="num mono" id="settle" type="number" min="0" max="300" step="10" inputmode="numeric"><span class="muted">ms</span>
+    </div>
+    <dl class="kv mono" style="margin-top:10px" id="latStats"></dl>
+  </section>
+
+  <section class="card">
+    <h2>输出与恢复</h2>
+    <div class="row">
+      <label class="muted" for="hint">latencyHint</label>
+      <select id="hint"><option value="playback">playback</option><option value="balanced">balanced</option><option value="interactive">interactive</option></select>
+      <span class="spacer"></span>
+      <button class="btn" data-act="rebuild">重建音频图</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="muted"><input type="checkbox" id="autoRecover"> 检测到时钟冻结时自动重建（换新元素和新 AudioContext，不刷新页面）</label>
+    </div>
+    <dl class="kv mono" style="margin-top:10px" id="diag"></dl>
+  </section>
+
+  <section class="card">
+    <h2>真机测试清单</h2>
+    <p class="muted" style="margin:0 0 6px">iPhone Safari + AirPods，必要时再测有线。每项听完点 ✓ 或 ✕，问题写在下面的备注里。</p>
+    <div id="checks"></div>
+    <textarea id="note" placeholder="备注：比如“重建模式第 3 次跳转有轻微咔哒”" style="min-height:80px;margin-top:8px"></textarea>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2 style="margin:0">事件记录</h2><span class="spacer"></span>
+      <button class="btn" data-act="clearTrace">清空</button>
+      <button class="btn primary" data-act="upload">发送记录到开发机</button></div>
+    <p class="muted" id="uploadInfo" style="margin:6px 0"></p>
+    <div id="trace" class="mono"></div>
+  </section>
+</main>
+
+<div class="bar">
+  <div class="in">
+    <button class="ic" data-act="back10" aria-label="后退 10 秒"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.5 3.5v4h4"/></svg></button>
+    <button class="ic play" data-act="toggle" id="playBtn" aria-label="播放"></button>
+    <button class="ic" data-act="fwd10" aria-label="前进 10 秒"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M19.5 3.5v4h-4"/></svg></button>
+    <span class="t mono" id="barTime">—</span>
+    <button class="peq" data-act="peqCycle" id="peqBtn">PEQ</button>
+  </div>
+</div>
+
+<div class="overlay" id="unlock">
+  <div class="box">
+    <h1 style="margin:0 0 8px">开始测试</h1>
+    <p id="unlockText">iOS 要求在点击中创建音频上下文。点下面的按钮初始化音频图，之后再开始播放。</p>
+    <button class="btn primary" data-act="unlock" id="unlockBtn" style="min-width:200px" disabled>正在读取音频列表…</button>
+  </div>
+</div>
+
+<script src="peq-core.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const T0 = performance.now();
+const now = () => performance.now() - T0;
+
+/* ---------- Settings (persisted per device) ---------- */
+const DEFAULT_A = `Preamp: -4.2 dB
+Filter  1: ON  LSC  Fc 40 Hz  Gain -3 dB  Q 0.71
+Filter  2: ON  PK  Fc 130 Hz  Gain 2.5 dB  Q 0.5
+Filter  3: ON  PK  Fc 1500 Hz  Gain -1 dB  Q 0.5
+Filter  4: ON  PK  Fc 3460 Hz  Gain 3.5 dB  Q 1.7
+Filter  5: ON  PK  Fc 6250 Hz  Gain -4.5 dB  Q 7
+Filter  6: ON  PK  Fc 8000 Hz  Gain -4 dB  Q 3
+Filter  7: ON  PK  Fc 10000 Hz  Gain 1 dB  Q 2
+Filter  8: ON  PK  Fc 10100 Hz  Gain 4 dB  Q 3
+Filter  9: ON  PK  Fc 12100 Hz  Gain -4 dB  Q 8
+Filter 10: ON  PK  Fc 14148 Hz  Gain -10 dB  Q 8`;
+const SKEY = 'proto.player.settings', CKEY = 'proto.player.checks';
+const set = Object.assign({ peq: 'A', seekMode: 'reload', duckMs: 500, fadeMs: 15, xfadeMs: 40, curve: 'linear', hint: 'playback', autoRecover: true, profileA: DEFAULT_A, track: 0, rate: 1, pauseFlush: true, rewindMs: 0, settleMs: 40 },
+  (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(set)); } catch (e) {} };
+/* 2026-11-15: test profile A preamp −3.7 → −4.2 dB (0.5 dB headroom; −3.7 clipped on loud passages).
+   Only an untouched old default is migrated; a hand-edited profile is kept. */
+if (set.profileA === DEFAULT_A.replace('Preamp: -4.2 dB', 'Preamp: -3.7 dB')) { set.profileA = DEFAULT_A; save(); }
+
+/* ---------- Trace ---------- */
+const trace = [];
+function log(type, data) {
+  const e = Object.assign({ t: Math.round(now()), type }, data || {});
+  trace.push(e);
+  if (trace.length > 2000) trace.shift();
+  const div = document.createElement('div');
+  div.textContent = (e.t / 1000).toFixed(3) + ' ' + type + (data ? ' ' + JSON.stringify(data) : '');
+  const box = $('trace');
+  box.prepend(div);
+  while (box.childElementCount > 150) box.lastChild.remove();
+}
+
+/* ---------- Profiles ---------- */
+let profA = PEQ.parse(set.profileA);
+const profB = () => ({ preampDb: profA.preampDb, filters: [] });
+const profileFor = (k) => k === 'A' ? profA : k === 'B' ? profB() : null;
+
+/* ---------- Engine (route A) ---------- */
+const E = { flushing: null, ctx: null, el: null, src: null, input: null, master: null, analyser: null, active: null, ready: false, want: false, seekGen: 0, playGen: 0, url: '', tracks: [], lat: { reload: [], direct: [], duck: [], play: [] }, clips: 0, peak: 0 };
+
+function fadeTo(param, value, ms) {
+  const t = E.ctx.currentTime;
+  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+  else { const v = param.value; param.cancelScheduledValues(t); param.setValueAtTime(v, t); }
+  if (ms <= 0) param.setValueAtTime(value, t);
+  else param.linearRampToValueAtTime(value, t + ms / 1000);
+}
+
+function newElement(url) {
+  const el = new Audio();
+  el.preload = 'auto';
+  el.playbackRate = el.defaultPlaybackRate = set.rate;
+  ['loadedmetadata', 'canplay', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended', 'emptied', 'error'].forEach((type) => {
+    el.addEventListener(type, () => {
+      if (el !== E.el) return;
+      log('el.' + type, { ct: +el.currentTime.toFixed(3), rs: el.readyState, err: type === 'error' && el.error ? el.error.code : undefined });
+      if (type === 'ended') { E.want = false; render(); }
+    });
+  });
+  el.addEventListener('timeupdate', () => { if (el === E.el) renderTime(); });
+  el.src = url;
+  return el;
+}
+
+function buildGraph() {
+  /* Only ever capture an element into a running context: capturing into a suspended one can leave it silent for good. */
+  E.src = E.ctx.createMediaElementSource(E.el);
+  E.input = E.ctx.createGain();
+  E.src.connect(E.input);
+  E.master = E.ctx.createGain();
+  E.master.gain.value = 0;
+  E.master.connect(E.ctx.destination);
+  E.analyser = E.ctx.createAnalyser();
+  E.analyser.fftSize = 2048;
+  E.master.connect(E.analyser);
+  E.active = null;
+  switchPeq(set.peq, true);
+  E.ready = true;
+  log('graph.built', { sr: E.ctx.sampleRate, base: E.ctx.baseLatency, out: E.ctx.outputLatency });
+}
+
+function makeCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC({ latencyHint: set.hint });
+  ctx.addEventListener('statechange', () => { if (ctx === E.ctx) { log('ctx.' + ctx.state); render(); } });
+  return ctx;
+}
+
+async function unlock() {
+  if (!E.ctx) E.ctx = makeCtx();
+  if (!E.el) E.el = newElement(E.url);
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try { await E.ctx.resume(); } catch (e) { log('ctx.resume.error', { e: e.name }); }
+  log('unlock', { state: E.ctx.state });
+  if (E.ctx.state !== 'running') { $('unlockText').textContent = 'AudioContext 仍是 ' + E.ctx.state + '，请再点一次。'; return false; }
+  if (!E.ready) buildGraph();
+  $('unlock').hidden = true;
+  setupMediaSession();
+  return true;
+}
+
+function buildSlot(profile) {
+  const out = E.ctx.createGain();
+  out.gain.value = 0;
+  const nodes = [];
+  let head = out;
+  if (profile) {
+    const pre = E.ctx.createGain();
+    pre.gain.value = Math.pow(10, profile.preampDb / 20);
+    head = pre;
+    let cur = pre;
+    for (const f of profile.filters) {
+      if (!f.on) continue;
+      const c = PEQ.coeffs(E.ctx.sampleRate, f.kind, f.fc, f.gainDb, f.q);
+      const n = E.ctx.createIIRFilter(c.b, c.a);
+      cur.connect(n); cur = n; nodes.push(n);
+    }
+    cur.connect(out);
+    nodes.unshift(pre);
+  }
+  E.input.connect(head);
+  out.connect(E.master);
+  return { head, out, nodes };
+}
+function teardown(slot) {
+  try { E.input.disconnect(slot.head); } catch (e) {}
+  slot.nodes.forEach((n) => { try { n.disconnect(); } catch (e) {} });
+  try { slot.out.disconnect(); } catch (e) {}
+}
+/* PEQ changes never cut the signal: a new chain is built beside the old one and the two cross-fade. */
+function switchPeq(key, initial) {
+  set.peq = key; save();
+  if (!E.ctx || !E.input) { render(); return; }
+  const slot = buildSlot(profileFor(key)), old = E.active, ms = initial ? 0 : set.xfadeMs;
+  E.active = slot;
+  const t = E.ctx.currentTime, T = ms / 1000;
+  if (!old || T <= 0) {
+    slot.out.gain.setValueAtTime(1, t);
+    if (old) old.out.gain.setValueAtTime(0, t);
+  } else if (set.curve === 'power') {
+    const N = 64, up = new Float32Array(N), down = new Float32Array(N), from = old.out.gain.value;
+    for (let i = 0; i < N; i++) { const x = i / (N - 1); up[i] = Math.sin(x * Math.PI / 2); down[i] = from * Math.cos(x * Math.PI / 2); }
+    old.out.gain.cancelScheduledValues(t);
+    old.out.gain.setValueCurveAtTime(down, t, T);
+    slot.out.gain.setValueCurveAtTime(up, t, T);
+  } else {
+    fadeTo(old.out.gain, 0, ms);
+    fadeTo(slot.out.gain, 1, ms);
+  }
+  if (old) setTimeout(() => teardown(old), ms + 250);
+  if (!initial) log('peq.switch', { to: key, xfade: ms, curve: set.curve });
+  render();
+}
+
+/* ---------- Transport ---------- */
+function play() {
+  if (!E.ready) return;
+  const gen = ++E.playGen, t0 = now();
+  E.want = true;
+  if (E.ctx.state !== 'running') E.ctx.resume().catch(() => {});
+  fadeTo(E.master.gain, 0, 0);
+  log('play.req', { ct: +E.el.currentTime.toFixed(3) });
+  const start = () => {
+    if (gen !== E.playGen || !E.want) return;
+    const onPlaying = () => {
+      if (gen !== E.playGen || !E.want) return;
+      const ms = Math.round(now() - t0);
+      E.lat.play.push(ms);
+      log('play.audible', { ms });
+      setTimeout(() => { if (gen === E.playGen && E.want) fadeTo(E.master.gain, 1, set.fadeMs); }, set.pauseFlush ? set.settleMs : 0);
+      renderStats();
+    };
+    E.el.addEventListener('playing', onPlaying, { once: true });
+    E.el.play().catch((e) => { log('play.error', { e: e.name }); E.want = false; render(); });
+  };
+  if (E.flushing) { log('play.wait-flush'); E.flushing.then(start); } else start();
+  render();
+}
+/* Pause flush: after the fade-out, pause and rebuild the media pipeline at the paused position.
+   WebKit keeps already-captured samples in the MediaElementSource buffer across pause, which is
+   what replays ~0.5 s on resume; load() drops them, exactly like the seek transaction. */
+function pause() {
+  if (!E.ready) return;
+  const gen = ++E.playGen;
+  E.want = false;
+  fadeTo(E.master.gain, 0, set.fadeMs);
+  log('pause.req');
+  setTimeout(() => {
+    if (gen !== E.playGen || E.want) return;
+    const el = E.el;
+    el.pause();
+    if (!set.pauseFlush) return;
+    const at = Math.max(0, el.currentTime - set.rewindMs / 1000), sgen = ++E.seekGen, t0 = now();
+    const stale = () => sgen !== E.seekGen || el !== E.el;
+    const p = new Promise((resolve) => {
+      el.defaultPlaybackRate = set.rate;
+      el.load();
+      el.addEventListener('loadedmetadata', function h1() {
+        el.removeEventListener('loadedmetadata', h1);
+        if (stale()) { resolve(); return; }
+        el.playbackRate = set.rate;
+        el.currentTime = at;
+        el.addEventListener('seeked', function h2() {
+          el.removeEventListener('seeked', h2);
+          log('pause.flushed', { at: +at.toFixed(3), ms: Math.round(now() - t0) });
+          resolve();
+        });
+      });
+    });
+    E.flushing = p;
+    p.then(() => { if (E.flushing === p) E.flushing = null; });
+  }, set.fadeMs + 10);
+  render();
+}
+
+/* Seeks: latest target wins (generation counter); every step checks it is still current. */
+function seek(to, why) {
+  if (!E.ready) return;
+  const el = E.el, dur = el.duration || 0;
+  to = Math.max(0, Math.min(dur ? dur - 0.25 : to, to));
+  const gen = ++E.seekGen, mode = set.seekMode, t0 = now(), playing = E.want;
+  const stale = () => gen !== E.seekGen || el !== E.el;
+  log('seek.req', { to: +to.toFixed(2), mode, why });
+  const audible = () => {
+    if (stale()) return;
+    const ms = Math.round(now() - t0);
+    E.lat[mode].push(ms);
+    log('seek.audible', { mode, ms });
+    renderStats();
+  };
+  const once = (type, fn) => el.addEventListener(type, function h() { el.removeEventListener(type, h); if (!stale()) fn(); });
+  if (mode === 'direct') {
+    el.currentTime = to;
+    once('seeked', () => { if (playing) audible(); else log('seek.done', { ms: Math.round(now() - t0) }); });
+    return;
+  }
+  fadeTo(E.master.gain, 0, 8);
+  setTimeout(() => {
+    if (stale()) return;
+    if (mode === 'duck') {
+      el.currentTime = to;
+      once('seeked', () => {
+        if (!playing) { log('seek.done', { ms: Math.round(now() - t0) }); return; }
+        setTimeout(() => { if (stale() || !E.want) return; fadeTo(E.master.gain, 1, set.fadeMs); audible(); }, set.duckMs);
+      });
+      return;
+    }
+    /* reload: load() replaces the media pipeline, so WebKit's stale buffered samples are dropped. */
+    el.defaultPlaybackRate = set.rate;
+    el.pause();
+    el.load();
+    once('loadedmetadata', () => {
+      el.playbackRate = set.rate;
+      el.currentTime = to;
+      once('seeked', () => {
+        if (!playing || !E.want) { log('seek.done', { ms: Math.round(now() - t0) }); return; }
+        once('playing', () => setTimeout(() => { if (stale() || !E.want) return; fadeTo(E.master.gain, 1, set.fadeMs); audible(); }, 40));
+        el.play().catch((e) => log('play.error', { e: e.name, during: 'seek' }));
+      });
+    });
+  }, 12);
+}
+
+/* ---------- Recovery: new element + new context, same position, no page reload ---------- */
+async function rebuild(reason) {
+  const pos = E.el ? E.el.currentTime : 0, was = E.want;
+  log('rebuild.start', { reason, pos: +pos.toFixed(2), was });
+  E.ready = false; E.want = false;
+  try { E.el.pause(); E.el.removeAttribute('src'); E.el.load(); } catch (e) {}
+  const oldCtx = E.ctx;
+  try { await oldCtx.close(); } catch (e) {}
+  E.ctx = makeCtx();
+  E.el = newElement(E.url);
+  try { await E.ctx.resume(); } catch (e) {}
+  if (E.ctx.state !== 'running') {
+    log('rebuild.needs-tap', { state: E.ctx.state });
+    $('unlockText').textContent = '恢复需要一次点击（' + reason + '）。点下面的按钮继续，位置会保留在 ' + fmt(pos) + '。';
+    $('unlock').hidden = false;
+    E.pendingResume = { pos, was };
+    return;
+  }
+  finishRebuild(pos, was);
+}
+function finishRebuild(pos, was) {
+  buildGraph();
+  const el = E.el;
+  el.addEventListener('loadedmetadata', () => {
+    el.currentTime = pos;
+    log('rebuild.done', { pos: +pos.toFixed(2) });
+    if (was) play();
+  }, { once: true });
+  render();
+}
+
+/* Watchdog: on iOS the context can report "running" while its clock is frozen (WebKit 263627/276016). */
+let lastClock = -1, frozenTicks = 0;
+setInterval(() => {
+  if (!E.ready || !E.want || E.el.paused || document.visibilityState !== 'visible') { frozenTicks = 0; lastClock = -1; return; }
+  const c = E.ctx.currentTime;
+  if (c === lastClock) {
+    frozenTicks++;
+    if (frozenTicks === 2) {
+      log('ctx.frozen', { state: E.ctx.state, clock: +c.toFixed(3) });
+      if (set.autoRecover) rebuild('ctx-frozen');
+    }
+  } else frozenTicks = 0;
+  lastClock = c;
+}, 800);
+/* On return to foreground, probe the clock even while paused: the freeze usually shows up after
+   pausing and backgrounding, and would otherwise only be noticed when the user presses play. */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  log('page.' + document.visibilityState, E.ctx ? { ctx: E.ctx.state } : undefined);
+  if (document.visibilityState === 'hidden') { hiddenAt = now(); return; }
+  if (!E.ready) return;
+  const away = Math.round((now() - hiddenAt) / 1000);
+  const ctx = E.ctx;
+  if (ctx.state !== 'running') ctx.resume().then(() => log('ctx.resumed', { state: ctx.state })).catch((e) => log('ctx.resume.error', { e: e.name }));
+  const c0 = ctx.currentTime;
+  setTimeout(() => {
+    if (ctx !== E.ctx || document.visibilityState !== 'visible') return;
+    const advanced = ctx.currentTime - c0;
+    log('probe.return', { awaySec: away, state: ctx.state, clockAdvancedMs: Math.round(advanced * 1000) });
+    if (ctx.state === 'running' && advanced < 0.2) {
+      log('ctx.frozen', { on: 'return', awaySec: away });
+      if (set.autoRecover) rebuild('frozen-on-return');
+    }
+  }, 600);
+});
+
+/* ---------- Media Session (lock screen, AirPods) ---------- */
+function setupMediaSession() {
+  if (!('mediaSession' in navigator)) { log('mediaSession.unsupported'); return; }
+  const ms = navigator.mediaSession;
+  const name = E.tracks[set.track] ? E.tracks[set.track].name : '测试音频';
+  try { ms.metadata = new MediaMetadata({ title: name.replace(/\.[^.]+$/, ''), artist: '播放器测试', album: 'PEQ / 跳转验收' }); } catch (e) {}
+  const h = {
+    play: () => { log('ms.play'); play(); },
+    pause: () => { log('ms.pause'); pause(); },
+    seekbackward: (d) => { log('ms.seekbackward'); seek(E.el.currentTime - ((d && d.seekOffset) || 10), 'lockscreen'); },
+    seekforward: (d) => { log('ms.seekforward'); seek(E.el.currentTime + ((d && d.seekOffset) || 10), 'lockscreen'); },
+    seekto: (d) => { log('ms.seekto', { to: d.seekTime }); seek(d.seekTime, 'lockscreen'); },
+    previoustrack: () => { log('ms.previoustrack'); seek(0, 'lockscreen'); }
+  };
+  Object.keys(h).forEach((k) => { try { ms.setActionHandler(k, h[k]); } catch (e) { log('ms.unsupported', { action: k }); } });
+}
+let lastPos = 0;
+function updatePositionState() {
+  if (!('mediaSession' in navigator) || !E.el) return;
+  const ms = navigator.mediaSession;
+  ms.playbackState = E.want ? 'playing' : 'paused';
+  const d = E.el.duration;
+  if (isFinite(d) && d > 0 && ms.setPositionState && performance.now() - lastPos > 900) {
+    lastPos = performance.now();
+    try { ms.setPositionState({ duration: d, position: Math.min(E.el.currentTime, d), playbackRate: E.el.playbackRate || 1 }); } catch (e) {}
+  }
+}
+
+/* ---------- Meter: peak and clipping at the output ---------- */
+const buf = new Float32Array(2048);
+let peakHold = 0, peakT = 0;
+function meter() {
+  if (E.ready && E.analyser) {
+    E.analyser.getFloatTimeDomainData(buf);
+    let p = 0, over = 0;
+    for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > p) p = v; if (v >= 0.999) over++; }
+    if (over) E.clips++;
+    if (p > peakHold || performance.now() - peakT > 1500) { peakHold = p; peakT = performance.now(); }
+  }
+  requestAnimationFrame(meter);
+}
+
+/* ---------- UI ---------- */
+const CHECKS = [
+  ['起播', '首次播放、暂停后继续：无咔哒，起播延迟可接受', '看「起播」延迟中位数'],
+  ['暂停', '播放中连续暂停/继续 5 次：无爆音、无截断感、恢复时不回放暂停前的声音', '默认开启「暂停时也重建」；可关掉对照'],
+  ['暂停-抽搐', '恢复播放的瞬间没有卡顿或抽搐', '可调「淡入前等待」0 / 40 / 80 ms 对比'],
+  ['跳转-播放中', '重建模式：播放中拖到不同位置 5 次，听不到跳转前的旧音频', '记录里看 seek.audible 毫秒数'],
+  ['跳转-暂停后', '重建模式：暂停 → 拖动 → 等几秒 → 播放，听不到旧音频', '旧版遮音方案在这里失效过'],
+  ['连跳', '点「连跳 5 次」：只听到最后位置，无叠音和爆音', ''],
+  ['±10 秒', '快速连点 ±10 秒：位置正确、无爆音', ''],
+  ['对照', '切到「直接跳转」重复跳转：能否听到旧音频回放（用来确认问题仍存在）', ''],
+  ['PEQ 开关', '播放中在 关 / A / B 间切换 5 次：无爆音、无断音', '可对比 40ms 与 0ms 交叉淡化'],
+  ['PEQ 效果', 'A 与 B 对比：滤波效果符合预期，无失真', ''],
+  ['削顶', '响的段落：削顶计数不增长，听不到破音', ''],
+  ['倍速', '播放中切换倍速：无爆音', ''],
+  ['锁屏控制', '锁屏 / 控制中心：播放、暂停、快进快退、拖动进度可用', ''],
+  ['AirPods', '摘下/戴上、断开/重连：行为合理，重连后能继续播放', ''],
+  ['后台-播放中', '播放中锁屏 5 分钟以上再回来：一直有声音', '看 ctx.frozen / rebuild 记录'],
+  ['后台-暂停后', '暂停 → 切后台或锁屏 1 分钟以上 → 回来播放：有声音；若提示"点按恢复"，点一次后正常', '旧注入层最常见的冻结场景；看 probe.return'],
+  ['路由变化', 'AirPods 切到 iPad 再切回、或其他 App 占用音频后回来：能恢复', '旧记录里冻结常与路由变化有关'],
+  ['中断', '其他 App 出声或来电/Siri 后回来：能恢复播放', ''],
+  ['延迟体感', '整体操作响应是否“无可感知延迟”', '主观评价写备注']
+];
+let checks = (() => { try { return JSON.parse(localStorage.getItem(CKEY)) || {}; } catch (e) { return {}; } })();
+function renderChecks() {
+  $('checks').innerHTML = CHECKS.map(([id, text, hint]) => '<div class="check"><p>' + text + (hint ? '<small>' + hint + '</small>' : '') + '</p>' +
+    '<button class="mark pass" data-check="' + id + '" data-v="pass" aria-pressed="' + (checks[id] === 'pass') + '" aria-label="通过">✓</button>' +
+    '<button class="mark fail" data-check="' + id + '" data-v="fail" aria-pressed="' + (checks[id] === 'fail') + '" aria-label="未通过">✕</button></div>').join('');
+}
+const median = (a) => { if (!a.length) return '—'; const s = a.slice(-10).sort((x, y) => x - y); return s[Math.floor(s.length / 2)] + ' ms'; };
+function renderStats() {
+  const L = E.lat;
+  $('latStats').innerHTML = [['起播', L.play], ['重建 load()', L.reload], ['直接跳转', L.direct], ['直接 + 遮音', L.duck]]
+    .map(([k, a]) => '<dt>' + k + ' 延迟（近 10 次中位数）</dt><dd>' + median(a) + (a.length ? ' · 上次 ' + a[a.length - 1] + ' ms · 共 ' + a.length + ' 次' : '') + '</dd>').join('');
+}
+function renderTime() {
+  const el = E.el;
+  if (!el) return;
+  const d = el.duration || 0, c = el.currentTime || 0;
+  if (!dragging) { $('scrub').value = d ? Math.round(c / d * 1000) : 0; $('scrub').style.setProperty('--p', (d ? c / d * 100 : 0) + '%'); }
+  $('tCur').textContent = fmt(c); $('tDur').textContent = fmt(d);
+  $('barTime').textContent = fmt(c) + ' / ' + fmt(d);
+  updatePositionState();
+}
+function render() {
+  document.querySelectorAll('#peqSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.peq === set.peq)));
+  document.querySelectorAll('#seekSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.seek === set.seekMode)));
+  document.querySelectorAll('#curveSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.curve === set.curve)));
+  document.querySelectorAll('#rates button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.rate === set.rate)));
+  const pb = $('peqBtn');
+  pb.textContent = set.peq === 'off' ? 'PEQ 关' : 'PEQ ' + set.peq;
+  pb.classList.toggle('on', set.peq !== 'off');
+  $('playBtn').innerHTML = E.want
+    ? '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/></svg>'
+    : '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  $('playBtn').setAttribute('aria-label', E.want ? '暂停' : '播放');
+  renderTime();
+}
+function renderDiag() {
+  const c = E.ctx, el = E.el, rows = [];
+  if (c) {
+    rows.push(['AudioContext', c.state + ' · ' + c.sampleRate + ' Hz'], ['时钟', c.currentTime.toFixed(3) + ' s'],
+      ['baseLatency', c.baseLatency != null ? (c.baseLatency * 1000).toFixed(1) + ' ms' : '不支持'],
+      ['outputLatency', c.outputLatency != null ? (c.outputLatency * 1000).toFixed(1) + ' ms' : '不支持']);
+  }
+  if (el) {
+    const b = el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0;
+    rows.push(['媒体', 'readyState ' + el.readyState + ' · networkState ' + el.networkState + ' · 已缓冲到 ' + fmt(b)]);
+  }
+  rows.push(['audioSession', navigator.audioSession ? navigator.audioSession.type : '不支持'], ['页面', document.visibilityState]);
+  $('diag').innerHTML = rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('');
+  const db = peakHold > 0 ? (20 * Math.log10(peakHold)).toFixed(1) + ' dBFS' : '—';
+  $('clipInfo').innerHTML = '输出峰值 ' + db + ' · 削顶 <span class="' + (E.clips ? 'warn' : 'good') + '">' + E.clips + '</span>';
+}
+setInterval(renderDiag, 400);
+
+function drawCurve() {
+  const cv = $('curve'), g = cv.getContext('2d'), W = cv.width, H = cv.height, sr = E.ctx ? E.ctx.sampleRate : 48000;
+  const css = getComputedStyle(document.documentElement);
+  g.clearRect(0, 0, W, H);
+  const y = (db) => H / 2 - db / 12 * (H / 2 - 12), x = (f) => Math.log(f / 20) / Math.log(1000) * W;
+  g.strokeStyle = css.getPropertyValue('--line'); g.lineWidth = 1; g.fillStyle = css.getPropertyValue('--muted'); g.font = '20px -apple-system';
+  [-12, -6, 0, 6, 12].forEach((db) => { g.beginPath(); g.moveTo(0, y(db)); g.lineTo(W, y(db)); g.stroke(); g.fillText((db > 0 ? '+' : '') + db, 6, y(db) - 4); });
+  [100, 1000, 10000].forEach((f) => { g.beginPath(); g.moveTo(x(f), 0); g.lineTo(x(f), H); g.stroke(); g.fillText(f >= 1000 ? f / 1000 + 'k' : f, x(f) + 4, H - 6); });
+  g.strokeStyle = css.getPropertyValue('--accent'); g.lineWidth = 3; g.beginPath();
+  for (let i = 0; i <= W; i += 2) { const f = 20 * Math.pow(1000, i / W); if (f >= sr / 2) break; const v = PEQ.responseDb(profA, sr, f); i ? g.lineTo(i, y(v)) : g.moveTo(i, y(v)); }
+  g.stroke();
+  const p = PEQ.peak(profA, sr);
+  $('peakInfo').innerHTML = 'A 最大增益 <span class="' + (p.db > 0 ? 'warn' : 'good') + '">' + (p.db > 0 ? '+' : '') + p.db.toFixed(2) + ' dB</span> @ ' + Math.round(p.f) + ' Hz' + (p.db > 0 ? '（满幅输入可能削顶）' : '（含 Preamp，余量充足）');
+}
+
+let dragging = false;
+const scrub = $('scrub');
+scrub.addEventListener('input', () => {
+  dragging = true;
+  const d = E.el && E.el.duration || 0;
+  scrub.style.setProperty('--p', scrub.value / 10 + '%');
+  $('tPreview').textContent = '→ ' + fmt(scrub.value / 1000 * d);
+});
+scrub.addEventListener('change', () => {
+  dragging = false;
+  $('tPreview').textContent = '';
+  const d = E.el && E.el.duration || 0;
+  if (d) seek(scrub.value / 1000 * d, 'scrub');
+});
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.peq) { switchPeq(b.dataset.peq); return; }
+  if (b.dataset.seek) { set.seekMode = b.dataset.seek; save(); log('seek.mode', { mode: set.seekMode }); render(); return; }
+  if (b.dataset.curve) { set.curve = b.dataset.curve; save(); render(); return; }
+  if (b.dataset.rate) { set.rate = +b.dataset.rate; save(); if (E.el) { E.el.playbackRate = E.el.defaultPlaybackRate = set.rate; } log('rate', { rate: set.rate }); render(); return; }
+  if (b.dataset.check) { checks[b.dataset.check] = checks[b.dataset.check] === b.dataset.v ? '' : b.dataset.v; try { localStorage.setItem(CKEY, JSON.stringify(checks)); } catch (err) {} renderChecks(); return; }
+  const d = E.el && E.el.duration || 0;
+  switch (b.dataset.act) {
+    case 'unlock':
+      if (E.pendingResume) {
+        const p = E.pendingResume;
+        E.ctx.resume().then(() => { if (E.ctx.state === 'running') { E.pendingResume = null; $('unlock').hidden = true; finishRebuild(p.pos, p.was); } });
+      } else unlock().then(render);
+      break;
+    case 'toggle': E.want ? pause() : play(); break;
+    case 'back10': seek((E.el ? E.el.currentTime : 0) - 10, 'button'); break;
+    case 'fwd10': seek((E.el ? E.el.currentTime : 0) + 10, 'button'); break;
+    case 'seek0': seek(0, 'button'); break;
+    case 'seekmid': if (d) seek(d / 2, 'button'); break;
+    case 'burst': if (d) { for (let i = 0; i < 5; i++) setTimeout(() => seek(Math.random() * d * 0.9, 'burst#' + (i + 1)), i * 90); } break;
+    case 'peqCycle': switchPeq(set.peq === 'off' ? 'A' : set.peq === 'A' ? 'B' : 'off'); break;
+    case 'applyA': {
+      const p = PEQ.parse($('profileA').value);
+      $('parseInfo').textContent = p.errors.length ? '有 ' + p.errors.length + ' 行无法识别：' + p.errors.map((x) => x.line).join(', ') : '已应用 ' + p.filters.length + ' 段';
+      if (!p.errors.length) { profA = p; set.profileA = $('profileA').value; save(); drawCurve(); if (set.peq === 'A') switchPeq('A'); log('peq.applyA', { filters: p.filters.length, preamp: p.preampDb }); }
+      break;
+    }
+    case 'rebuild': if (E.ready) rebuild('manual'); break;
+    case 'clearTrace': trace.length = 0; $('trace').innerHTML = ''; break;
+    case 'upload': upload(); break;
+  }
+});
+$('xfade').addEventListener('change', (e) => { set.xfadeMs = Math.max(0, Math.min(300, +e.target.value || 0)); save(); });
+$('duck').addEventListener('change', (e) => { set.duckMs = Math.max(0, Math.min(3000, +e.target.value || 0)); save(); });
+$('fade').addEventListener('change', (e) => { set.fadeMs = Math.max(0, Math.min(200, +e.target.value || 0)); save(); });
+$('pauseFlush').addEventListener('change', (e) => { set.pauseFlush = e.target.checked; save(); log('pauseFlush', { on: set.pauseFlush }); });
+$('rewind').addEventListener('change', (e) => { set.rewindMs = Math.max(0, Math.min(3000, +e.target.value || 0)); save(); });
+$('settle').addEventListener('change', (e) => { set.settleMs = Math.max(0, Math.min(300, +e.target.value || 0)); save(); });
+$('autoRecover').addEventListener('change', (e) => { set.autoRecover = e.target.checked; save(); });
+$('hint').addEventListener('change', (e) => { set.hint = e.target.value; save(); log('latencyHint', { hint: set.hint }); if (E.ready) rebuild('latencyHint'); });
+$('note').addEventListener('change', () => { try { localStorage.setItem('proto.player.note', $('note').value); } catch (e) {} });
+$('track').addEventListener('change', (e) => {
+  set.track = +e.target.value; save();
+  E.url = '/media/' + set.track;
+  $('title').textContent = E.tracks[set.track].name;
+  if (E.ready) { E.want = false; rebuild('track'); }
+});
+
+async function upload() {
+  const body = {
+    at: new Date().toISOString(), ua: navigator.userAgent, settings: Object.assign({}, set, { profileA: undefined }), profileA: set.profileA,
+    checks, note: $('note').value, latency: E.lat, clips: E.clips,
+    ctx: E.ctx ? { state: E.ctx.state, sampleRate: E.ctx.sampleRate, baseLatency: E.ctx.baseLatency, outputLatency: E.ctx.outputLatency } : null,
+    audioSession: navigator.audioSession ? navigator.audioSession.type : null, trace
+  };
+  try {
+    const r = await fetch('/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    $('uploadInfo').textContent = '已发送：' + j.saved;
+  } catch (e) { $('uploadInfo').textContent = '发送失败：' + e.message; }
+}
+
+/* ---------- Boot ---------- */
+$('rates').innerHTML = [0.75, 1, 1.25, 1.5].map((r) => '<button data-rate="' + r + '">' + r + '×</button>').join('');
+$('profileA').value = set.profileA;
+$('xfade').value = set.xfadeMs; $('duck').value = set.duckMs; $('fade').value = set.fadeMs;
+$('autoRecover').checked = set.autoRecover; $('pauseFlush').checked = set.pauseFlush; $('rewind').value = set.rewindMs; $('settle').value = set.settleMs; $('hint').value = set.hint;
+try { $('note').value = localStorage.getItem('proto.player.note') || ''; } catch (e) {}
+renderChecks(); renderStats(); render(); drawCurve(); meter();
+fetch('/media/list.json').then((r) => r.json()).then((list) => {
+  E.tracks = list;
+  $('track').innerHTML = list.map((t, i) => '<option value="' + i + '">' + t.name.replace(/[<>&]/g, '') + '</option>').join('');
+  if (!list[set.track]) set.track = 0;
+  $('track').value = String(set.track);
+  E.url = '/media/' + set.track;
+  $('title').textContent = list[set.track] ? list[set.track].name : '没有测试音频';
+  $('unlockBtn').disabled = !list.length;
+  $('unlockBtn').textContent = list.length ? '初始化音频' : '服务器没有提供测试音频';
+  log('boot', { tracks: list.length, ua: navigator.userAgent.slice(0, 120) });
+}).catch((e) => log('boot.error', { e: e.message }));
+})();
+</script>
+</body>
+</html>

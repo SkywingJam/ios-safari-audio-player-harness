@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16172e">
+<title>Player engine demo</title>
+<style>
+:root{--bg:#16172e;--surface:#1f2040;--line:#383951;--ink:#f4efdf;--muted:#b3afc7;--accent:#ead69b;--on-accent:#25243c;--tint:#33334a;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-size:22px;margin:4px 0 0}
+p{color:var(--muted);font-size:12px;line-height:1.5;margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:8px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);font-size:14px}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn:disabled{opacity:.5}
+.seg{display:flex;padding:3px;gap:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.seg button{flex:1;min-height:40px;border-radius:9px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600}
+input[type=range]{width:100%;margin:0}
+.time{display:flex;justify-content:space-between;font:12px ui-monospace,Menlo,monospace;color:var(--muted)}
+.warn{padding:8px 10px;border-radius:10px;font-size:13px}
+.warn.y{background:#4a4220;color:#f3dc8a}
+.warn.r{background:#4a2026;color:#f6b0b0}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Player engine demo</h1>
+    <p>Route D engine (JS PEQ → WebCodecs AAC → fMP4 → ManagedMediaSource → native &lt;audio&gt;). The buttons and the harness control surface <code>window.playerControl</code> call the same actions. Serve with <code>npm run demo</code> (see engine/README.md).</p>
+  </div>
+  <section class="card">
+    <div class="row"><button class="btn primary" id="load">Load</button><span id="info" style="font-size:12px;color:var(--muted)"></span></div>
+    <div id="track" style="font-size:15px;font-weight:600">—</div>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position">
+    <div class="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    <div id="wait" class="warn y" hidden></div>
+    <div class="row">
+      <button class="btn" id="prev" aria-label="Previous track">⏮</button>
+      <button class="btn" id="back">−10 s</button>
+      <button class="btn primary" id="toggle" disabled>Play</button>
+      <button class="btn" id="fwd">+10 s</button>
+      <button class="btn" id="next" aria-label="Next track">⏭</button>
+    </div>
+  </section>
+  <section class="card">
+    <div class="seg" id="peq" role="group" aria-label="PEQ profile">
+      <button data-peq="off">Off</button><button data-peq="A">A (test profile)</button><button data-peq="B">B (preamp only)</button>
+    </div>
+    <div id="clip" class="warn" hidden></div>
+  </section>
+</main>
+<script type="module">
+import { RouteDPlayer, parseProfile } from '../src/index.js';
+
+/* Profile library of this page. A is the prototype's default test profile, B its preamp alone. */
+const PROFILE_A = 'Preamp: -4.2 dB\nFilter  1: ON  LSC  Fc 40 Hz  Gain -3 dB  Q 0.71\nFilter  2: ON  PK  Fc 130 Hz  Gain 2.5 dB  Q 0.5\nFilter  3: ON  PK  Fc 1500 Hz  Gain -1 dB  Q 0.5\nFilter  4: ON  PK  Fc 3460 Hz  Gain 3.5 dB  Q 1.7\nFilter  5: ON  PK  Fc 6250 Hz  Gain -4.5 dB  Q 7\nFilter  6: ON  PK  Fc 8000 Hz  Gain -4 dB  Q 3\nFilter  7: ON  PK  Fc 10000 Hz  Gain 1 dB  Q 2\nFilter  8: ON  PK  Fc 10100 Hz  Gain 4 dB  Q 3\nFilter  9: ON  PK  Fc 12100 Hz  Gain -4 dB  Q 8\nFilter 10: ON  PK  Fc 14148 Hz  Gain -10 dB  Q 8';
+const A = parseProfile(PROFILE_A);
+const q = new URLSearchParams(location.search);
+/* B: by default A's preamp alone (a flat -4.2 dB, which a recording cannot tell from a lower volume).
+   ?peqB=shaped: a shaped B whose pilot gains all differ (125 / 700 / 3450 / 6250 Hz: +2.89 / -6.86 /
+   +1.93 / -2.27 dB, at least 2 dB from A at every pilot); ?peqB=<Equalizer APO text, URL-encoded>: any
+   other B. The text in use is playerControl.capabilities.profileText.B. */
+const PROFILE_B_SHAPED = 'Preamp: -1 dB\nFilter  1: ON  PK  Fc 125 Hz  Gain 4 dB  Q 1.4\nFilter  2: ON  PK  Fc 700 Hz  Gain -6 dB  Q 1.4\nFilter  3: ON  PK  Fc 3450 Hz  Gain 3.5 dB  Q 1.4\nFilter  4: ON  PK  Fc 6250 Hz  Gain -2 dB  Q 1.4';
+const PROFILE_B = !q.get('peqB') ? 'Preamp: -4.2 dB' : q.get('peqB') === 'shaped' ? PROFILE_B_SHAPED : q.get('peqB');
+const B = parseProfile(PROFILE_B);
+if (B.errors && B.errors.length) console.warn('peqB:', B.errors);
+const PROFILES = { off: null, A, B };
+
+const SRC = q.get('src') || '/media/0';
+/* Playlist from the URL: ?list=a,b,c (comma-separated URLs). The token $media stands for the URL the
+   harness passes to playerControl.load(), so ?list=$media,$media,$media plays the test tone three
+   times in a row as three tracks. Titles: ?titles=One,Two,Three (default: Track 1, Track 2, ...). */
+const LIST = q.get('list') ? q.get('list').split(',').map((x) => x.trim()).filter(Boolean) : null;
+const TITLES = q.get('titles') ? q.get('titles').split(',') : [];
+const playlistFor = (url) => (LIST || [url]).map((u, i) => ({ url: u === '$media' ? url : u, title: TITLES[i] || ('Track ' + (i + 1)), artist: 'Test tone' }));
+/* PCM segments instead of decoding whole files (docs/pcm-segment-api.md):
+   ?pcm=0,1        file ids on a PCM segment server; the URL handed to load() is ignored. By default the
+                   server is this page's own origin (tools/serve.mjs serves the API next to the page).
+   ?pcmOrigin=http://127.0.0.1:8093   a PCM server on another origin (CORS) */
+const PCM_IDS = q.get('pcm') ? q.get('pcm').split(',').map((x) => x.trim()).filter(Boolean) : null;
+const PCM_ORIGIN = (q.get('pcmOrigin') || '').replace(/\/$/, '');
+const pcmBase = (id) => PCM_ORIGIN + '/api/v1/files/' + encodeURIComponent(id) + '/pcm';
+async function sourcesFor(url) {
+  if (PCM_IDS) return PCM_IDS.map((id, i) => ({ pcm: pcmBase(id), title: TITLES[i] || ('File ' + id), artist: 'Test tone' }));
+  return playlistFor(url);
+}
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+/* ?skip=track shows previous / next on the lock screen instead of ±10 s (iOS shows only one pair).
+   ?keepalive=context tries pause keep-alive variant C (element really paused, AudioContext keeps the page
+   alive); ?keepalive=off disables keep-alive; default (or silence) is direction A. */
+const KEEP = { context: 'context', off: false, silence: true }[q.get('keepalive')];
+/* ?grid=1 turns the M15 grid anchor on (macOS, direction A only: grid=1 means 'auto'); ?gridL=112.5 sets its L in ms. */
+const GRID = q.get('grid') === '1' ? 'auto' : false, GRID_L = +q.get('gridL') || undefined;
+/* Variant-C overload diagnostics (all off by default):
+   ?ctxlatency=playback|balanced|interactive|<seconds>  AudioContext latencyHint
+   ?ctxmode=pause      context suspended while the element plays, resumed once a pause has settled
+   ?ctxconnect=0       the keep-alive noise is not connected to the destination
+   ?ctxdiag=1          context clock sampled every second (keepctx.clk / keepctx.clksum)
+   ?appendlog=1        one trace entry per media append (sb.append) */
+const CTX_LAT = q.get('ctxlatency'), CTX_LAT_V = CTX_LAT == null ? null : (isNaN(+CTX_LAT) ? CTX_LAT : +CTX_LAT);
+const DIAG = { keepContextLatencyHint: CTX_LAT_V, keepContextMode: q.get('ctxmode') === 'pause' ? 'pause' : 'always',
+  keepContextConnect: q.get('ctxconnect') !== '0', diagContextClockMs: q.get('ctxdiag') === '1' ? 1000 : 0, diagAppendLog: q.get('appendlog') === '1' };
+/* ?keepctxfail=30 (debug, variant C): close the AudioContext 30 s into a pause to exercise the fallback to A. */
+const player = new RouteDPlayer({ mediaSessionSkip: q.get('skip') === 'track' ? 'track' : 'seek', pauseKeepAlive: KEEP === undefined ? true : KEEP,
+  ...(q.has('endpad') ? { endPadPackets: +q.get('endpad') } : {}), endSettleMs: +q.get('endsettle'),
+  ...(q.get('warmprev') === '1' ? { warmPrevious: true } : {}),
+  ...(q.get('seekhead') === '1' ? { seekHead: true } : {}),
+  keepContextFailAfterSec: +(q.get('keepctxfail') || 0), gridAnchor: GRID, ...(GRID_L ? { gridLatencyMs: GRID_L } : {}), ...DIAG });
+let peqId = PROFILES[q.get('peq')] !== undefined ? q.get('peq') : 'A';
+player.setProfile(PROFILES[peqId]);
+window.__player = player;
+
+/* The one set of actions. UI handlers and window.playerControl both call these. */
+const actions = {
+  load: (url = SRC, opts) => { $('load').disabled = true; $('info').textContent = 'Loading…';
+    return sourcesFor(url).then((items) => player.setPlaylist(items, opts)).then(() => { $('info').textContent = fmt(player.duration); $('toggle').disabled = false; render(); },
+      (e) => { $('info').textContent = 'Failed: ' + e.message; throw e; }).finally(() => { $('load').disabled = false; }); },
+  play: () => player.play(),
+  pause: () => player.pause(),
+  seek: (t) => player.seek(t),
+  next: () => player.next(),
+  previous: () => player.previous(),
+  setPeq: (id) => { if (!(id in PROFILES)) throw new Error('unknown profile ' + id); peqId = id; player.setProfile(PROFILES[id]); render(); }
+};
+
+function render() {
+  const st = player.state();
+  $('toggle').textContent = st.paused ? 'Play' : 'Pause';
+  const msg = STATUS_TEXT[st.status] ? STATUS_TEXT[st.status](st) : (st.retrying ? 'Connection lost, retrying…' : notice);
+  $('wait').hidden = !msg;
+  $('wait').className = 'warn ' + (st.status === 'error' ? 'r' : 'y');
+  $('wait').textContent = msg || '';
+  $('cur').textContent = fmt(st.currentTime); $('dur').textContent = fmt(st.duration);
+  const tr = player.tracks[st.index];
+  $('track').textContent = tr ? (st.index + 1) + ' / ' + st.count + '　' + tr.title : '—';
+  if (!dragging && st.duration) $('scrub').value = Math.round(st.currentTime / st.duration * 1000);
+  document.querySelectorAll('#peq button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.peq === peqId)));
+  const c = player.clipStatus(), box = $('clip');
+  box.hidden = c.level === 'ok';
+  box.className = 'warn ' + c.level;
+  box.textContent = c.level === 'r' ? 'Likely clipping: ' + (c.over ? c.over + ' samples over full scale' : 'profile peak gain +' + c.peakDb + ' dB')
+    : c.level === 'y' ? 'Possible clipping: ' + (c.near ? c.near + ' samples near full scale' : 'profile headroom only ' + (-c.peakDb).toFixed(2) + ' dB') : '';
+}
+/* What the listener should know, by engine status (state().status). */
+const STATUS_TEXT = {
+  loading: () => 'Loading…',
+  preparing: () => 'The server is preparing this file…',
+  buffering: (st) => st.retrying ? 'Connection lost, retrying…' : 'Buffering…',
+  error: (st) => 'Cannot play (' + (st.error || 'unknown error') + '); stopped before the error',
+};
+let notice = '';
+player.addEventListener('sourcechanged', () => { notice = 'The file changed on the server; reloaded from the current position'; setTimeout(() => { notice = ''; render(); }, 5000); render(); });
+let dragging = false;
+for (const ev of ['play', 'pause', 'timeupdate', 'clip', 'ended', 'trackchange', 'statuschange', 'error']) player.addEventListener(ev, render);
+player.addEventListener('preparing', () => { if ($('info').textContent === 'Loading…') $('info').textContent = 'Server preparing…'; });
+
+$('load').addEventListener('click', () => actions.load().catch(() => {}));
+$('toggle').addEventListener('click', () => { if (player.state().paused) actions.play().catch(() => {}); else actions.pause(); });
+$('back').addEventListener('click', () => actions.seek(player.state().currentTime - 10));
+$('fwd').addEventListener('click', () => actions.seek(player.state().currentTime + 10));
+$('prev').addEventListener('click', () => actions.previous().catch(() => {}));
+$('next').addEventListener('click', () => actions.next().catch(() => {}));
+$('scrub').addEventListener('input', () => { dragging = true; });
+$('scrub').addEventListener('change', () => { dragging = false; actions.seek($('scrub').value / 1000 * player.duration); });
+$('peq').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) actions.setPeq(b.dataset.peq); });
+render();
+
+/* Harness control surface (harness/CONTROL_INTERFACE.md). */
+window.playerControl = {
+  version: 1,
+  capabilities: { peq: true, profiles: Object.keys(PROFILES), profileText: { A: PROFILE_A, B: PROFILE_B }, grid: { on: player.gridEnabled(), L: player.o.gridLatencyMs } },
+  pageReady: () => true,
+  load: (url, opts) => actions.load(url, opts),
+  play: () => actions.play(),   // rejections reach the harness log; el.play() is still called synchronously
+  pause: () => actions.pause(),
+  seek: (t) => actions.seek(t),
+  setPeq: (id) => actions.setPeq(id),
+  state: () => player.state(),
+  /* Not part of CONTROL_INTERFACE v1; for playlist tests (lock-screen auto-advance). */
+  next: () => actions.next(),
+  previous: () => actions.previous(),
+  trace: () => player.traceLog.slice(),
+  memory: () => player.memoryStats()
+};
+</script>
+</body>
+</html>

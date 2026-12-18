@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="路线 D">
+<meta name="theme-color" content="#16172e">
+<title>路线 D 测试</title>
+<style>
+:root{--bg:#16172e;--surface:#1f2040;--line:#383951;--ink:#f4efdf;--muted:#b3afc7;--accent:#ead69b;--on-accent:#25243c;--tint:#33334a;--ok:#9fd8a8;--bad:#f2a7a0;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,"PingFang SC","Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 96px)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-family:"Songti SC",serif;font-size:22px;margin:4px 4px 0}
+h2{font-size:15px;margin:0 0 10px}
+.sub{font-size:12px;color:var(--muted);margin:2px 4px 0;line-height:1.5}
+.sub a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spacer{flex:1}
+.muted{color:var(--muted);font-size:12px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;max-width:100%}
+.seg{display:flex;padding:3px;gap:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.seg button{flex:1;min-height:40px;padding:0 10px;border-radius:9px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-size:14px}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+input[type=range]{width:100%;height:36px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--surface)}
+.time{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.title{font-size:16px;font-weight:600;margin:6px 0 2px}
+.num{width:76px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px;text-align:right}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right}
+.warn{color:var(--bad)}.good{color:var(--ok)}
+.check{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.check:first-of-type{border-top:0}
+.check p{flex:1;margin:0;font-size:13px;line-height:1.45}
+.check p small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.mark{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);font-size:16px;color:var(--muted)}
+.mark.pass[aria-pressed=true]{background:#2c4a35;color:var(--ok);border-color:var(--ok)}
+.mark.fail[aria-pressed=true]{background:#4a2c33;color:var(--bad);border-color:var(--bad)}
+textarea{width:100%;min-height:80px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px;font-size:13px}
+#trace{max-height:280px;overflow:auto;font-size:11px;line-height:1.5;background:var(--bg);border-radius:10px;padding:8px}
+#trace div{white-space:pre-wrap;word-break:break-all}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:rgba(22,23,46,.82);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.bar .in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:6px}
+.bar .ic{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center}
+.bar .play{background:var(--accent);color:var(--on-accent);width:56px;height:56px;border-radius:28px}
+.bar .t{flex:1;min-width:0;font-size:12px;color:var(--muted);text-align:center}
+.bar .peq{min-width:72px;height:40px;border-radius:20px;border:1px solid var(--line);font-size:13px}
+.bar .peq.on{border-color:var(--accent);color:var(--accent)}
+.clipwarn{margin:4px 0 10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5}
+.clipwarn.y{background:#4a4220;color:#f3dc8a;border:1px solid #8a7a30}
+.clipwarn.r{background:#4a2026;color:#f6b0b0;border:1px solid #a8434d}
+.bar .peq{position:relative}
+.bar .peq.wy::before,.bar .peq.wr::before{content:'';position:absolute;top:5px;right:7px;width:8px;height:8px;border-radius:50%}
+.bar .peq.wy::before{background:#e8c547}
+.bar .peq.wr::before{background:#ef5a64}
+.pending{position:relative;overflow:hidden}
+.pending::after{content:'';position:absolute;left:12%;bottom:4px;height:2px;width:0;border-radius:1px;background:var(--accent);animation:peqgrow var(--lead,2000ms) linear forwards}
+@keyframes peqgrow{to{width:76%}}
+@media (prefers-reduced-motion: reduce){.pending::after{animation:none;width:76%;opacity:.5}}
+.prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;background:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>路线 D 测试</h1>
+    <p class="sub">前端解码 → JS PEQ（有状态 biquad）→ fMP4 PCM → ManagedMediaSource → 原生 &lt;audio&gt;。全程没有实时 AudioContext。<a href="./">路线 A+ 测试页</a> · <a href="probe.html">能力探测</a> · <a href="aac-probe.html">AAC 探测</a></p>
+  </div>
+
+  <section class="card">
+    <div class="row">
+      <select id="track" aria-label="测试音频"></select>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="封装格式" id="fmtSeg">
+        <button data-fmt="fpcm">fpcm 浮点</button>
+        <button data-fmt="aac">AAC 256k</button>
+
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-act="load" id="loadBtn">载入</button><span class="muted" id="loadInfo"></span></div>
+    <div class="prog" id="loadProg"><i></i></div>
+    <div class="title" id="title">—</div>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="播放位置">
+    <div class="time mono"><span id="tCur">0:00</span><span id="tPreview"></span><span id="tDur">0:00</span></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" data-act="burst">连跳 5 次</button>
+      <button class="btn" data-act="seekfar">跳到未缓冲处</button>
+      <button class="btn" data-act="seek0">回到 0:00</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>PEQ</h2>
+    <div class="seg" role="group" aria-label="PEQ 配置" id="peqSeg">
+      <button data-peq="off">关（旁路）</button>
+      <button data-peq="A">A 测试配置</button>
+      <button data-peq="B">B 仅 Preamp</button>
+    </div>
+    <p class="muted" style="margin:8px 0">配置 A 与路线 A+ 测试页共用。「立即」在播放头后约 0.3 s 处交叉淡化并替换之后的缓冲，可能有一次短暂静音；「无缝」从已送出音频的末尾接上，不替换任何数据，生效约 2–4 s。</p>
+    <div class="seg" role="group" aria-label="切换方式" id="modeSeg" style="margin-bottom:8px">
+      <button data-mode="immediate">立即生效</button>
+      <button data-mode="seamless">无缝（较慢）</button>
+    </div>
+    <div id="clipWarn" class="clipwarn" hidden></div>
+    <div class="row">
+      <label class="muted" for="lead">生效提前量</label>
+      <input class="num mono" id="lead" type="number" min="100" max="5000" step="100" inputmode="numeric"><span class="muted">ms</span>
+      <span class="spacer"></span>
+      <label class="muted" for="xfade">交叉淡化</label>
+      <input class="num mono" id="xfade" type="number" min="0" max="300" step="5" inputmode="numeric"><span class="muted">ms</span>
+    </div>
+    <div class="row" style="margin-top:8px"><label class="muted"><input type="checkbox" id="keepBehind"> 诊断：切换时不删除播放头之前的旧数据</label></div>
+  </section>
+
+  <section class="card">
+    <h2>状态</h2>
+    <dl class="kv mono" id="diag"></dl>
+  </section>
+
+  <section class="card">
+    <h2>真机测试清单</h2>
+    <div id="checks"></div>
+    <textarea id="note" placeholder="备注"></textarea>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2 style="margin:0">事件记录</h2><span class="spacer"></span>
+      <button class="btn" data-act="clearTrace">清空</button>
+      <button class="btn primary" data-act="upload">发送记录到开发机</button></div>
+    <p class="muted" id="uploadInfo" style="margin:6px 0"></p>
+    <div id="trace" class="mono"></div>
+  </section>
+</main>
+
+<div class="bar">
+  <div class="in">
+    <button class="ic" data-act="back10" aria-label="后退 10 秒"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.5 3.5v4h4"/></svg></button>
+    <button class="ic play" data-act="toggle" id="playBtn" aria-label="播放"></button>
+    <button class="ic" data-act="fwd10" aria-label="前进 10 秒"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M19.5 3.5v4h-4"/></svg></button>
+    <span class="t mono" id="barTime">—</span>
+    <button class="peq" data-act="peqCycle" id="peqBtn">PEQ</button>
+  </div>
+</div>
+
+<script src="peq-core.js"></script>
+<script src="fmp4.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const T0 = performance.now(), now = () => performance.now() - T0;
+const SR = 48000, SEG = SR * 2, FIRST = SR / 2, AHEAD = 60, WARM = 4096;
+
+/* ---------- Settings (profile A shared with the route A+ page) ---------- */
+const DEFAULT_A = 'Preamp: -4.2 dB\nFilter  1: ON  LSC  Fc 40 Hz  Gain -3 dB  Q 0.71\nFilter  2: ON  PK  Fc 130 Hz  Gain 2.5 dB  Q 0.5\nFilter  3: ON  PK  Fc 1500 Hz  Gain -1 dB  Q 0.5\nFilter  4: ON  PK  Fc 3460 Hz  Gain 3.5 dB  Q 1.7\nFilter  5: ON  PK  Fc 6250 Hz  Gain -4.5 dB  Q 7\nFilter  6: ON  PK  Fc 8000 Hz  Gain -4 dB  Q 3\nFilter  7: ON  PK  Fc 10000 Hz  Gain 1 dB  Q 2\nFilter  8: ON  PK  Fc 10100 Hz  Gain 4 dB  Q 3\nFilter  9: ON  PK  Fc 12100 Hz  Gain -4 dB  Q 8\nFilter 10: ON  PK  Fc 14148 Hz  Gain -10 dB  Q 8';
+const SKEY = 'proto.playerD.settings', CKEY = 'proto.playerD.checks';
+const set = Object.assign({ peq: 'A', fmt: 'fpcm', leadMs: 450, xfadeMs: 40, track: 0, keepBehind: false, peqMode: 'immediate' }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(set)); } catch (e) {} };
+/* ipcm produced full-scale digital noise on iPhone + AirPods (2026-11-15). Never offer an output
+   format that has not passed the low-level synthetic-tone check on a device. */
+if (set.fmt !== 'fpcm' && set.fmt !== 'aac') { set.fmt = 'fpcm'; save(); }
+/* 2026-11-15 decision: PEQ changes take effect immediately (~0.3 s); a brief silence is acceptable, a pop is not. */
+if (!set.peqModeV) { set.peqMode = 'immediate'; set.leadMs = 450; set.peqModeV = 2; save(); }
+else if (set.peqModeV < 2) { set.leadMs = 450; set.peqModeV = 2; save(); }
+if (set.fmt === 'aac' && typeof AudioEncoder === 'undefined') { set.fmt = 'fpcm'; save(); }
+/* AAC encoder delay (priming). Default = Apple AudioToolbox AAC-LC; aac-probe.html stores the measured value. */
+const PRIME = () => { try { const v = +localStorage.getItem('proto.aac.priming'); return v > 0 && v < 8192 ? v : 2112; } catch (e) { return 2112; } };
+const OLD_DEFAULT_A = DEFAULT_A.replace('Preamp: -4.2 dB', 'Preamp: -3.7 dB');
+const profileText = (() => { try { const t = JSON.parse(localStorage.getItem('proto.player.settings') || '{}').profileA; return !t || t.replace(/\s+/g, ' ') === OLD_DEFAULT_A.replace(/\s+/g, ' ') ? DEFAULT_A : t; } catch (e) { return DEFAULT_A; } })();
+const profA = PEQ.parse(profileText);
+const profileFor = (k) => k === 'A' ? profA : k === 'B' ? { preampDb: profA.preampDb, filters: [] } : null;
+
+/* ---------- Trace ---------- */
+const trace = [];
+function log(type, data) {
+  const e = Object.assign({ t: Math.round(now()), type }, data || {});
+  trace.push(e); if (trace.length > 3000) trace.shift();
+  const div = document.createElement('div');
+  div.textContent = (e.t / 1000).toFixed(3) + ' ' + type + (data ? ' ' + JSON.stringify(data) : '');
+  $('trace').prepend(div);
+  while ($('trace').childElementCount > 150) $('trace').lastChild.remove();
+}
+
+/* ---------- PEQ: stateful biquad cascade (transposed direct form II, float64 state) ---------- */
+class Cascade {
+  constructor(profile) {
+    this.key = profile;
+    this.g = profile ? Math.pow(10, profile.preampDb / 20) : 1;
+    this.k = profile ? profile.filters.filter((f) => f.on).map((f) => PEQ.coeffs(SR, f.kind, f.fc, f.gainDb, f.q)) : [];
+    this.s = this.k.map(() => [new Float64Array(2), new Float64Array(2)]);
+  }
+  process(pcm, from, n, out) {
+    for (let c = 0; c < 2; c++) {
+      const x = pcm[c], y = out[c], g = this.g;
+      for (let i = 0; i < n; i++) y[i] = x[from + i] * g;
+      for (let j = 0; j < this.k.length; j++) {
+        const b = this.k[j].b, a = this.k[j].a, st = this.s[j][c];
+        const b0 = b[0], b1 = b[1], b2 = b[2], a1 = a[1], a2 = a[2];
+        let z1 = st[0], z2 = st[1];
+        for (let i = 0; i < n; i++) { const xi = y[i], yi = b0 * xi + z1; z1 = b1 * xi - a1 * yi + z2; z2 = b2 * xi - a2 * yi; y[i] = yi; }
+        st[0] = z1; st[1] = z2;
+      }
+    }
+  }
+  warm(pcm, f0) {
+    const from = Math.max(0, f0 - WARM), n = f0 - from;
+    if (n > 0) this.process(pcm, from, n, [new Float32Array(n), new Float32Array(n)]);
+  }
+}
+
+/* ---------- Clipping: static (profile headroom) + runtime (processed samples) ---------- */
+const NEAR = Math.pow(10, -0.2 / 20);               // −0.2 dBFS
+function meter(out, n, pos) {
+  let over = 0, near = 0;
+  for (let c = 0; c < 2; c++) { const y = out[c]; for (let i = 0; i < n; i++) { const v = y[i] < 0 ? -y[i] : y[i]; if (v > 1) over++; else if (v > NEAR) near++; } }
+  if (over) { D.clips += over; D.clipAt = pos / SR; }
+  if (near) { D.near += near; D.nearAt = pos / SR; }
+  if (over || near) scheduleClipUi();
+}
+let clipUiQueued = false;
+function scheduleClipUi() { if (!clipUiQueued) { clipUiQueued = true; requestAnimationFrame(() => { clipUiQueued = false; renderClip(); }); } }
+const peakCache = new Map();
+function profilePeak(key) {
+  const prof = profileFor(key);
+  if (!prof) return null;
+  if (!peakCache.has(key)) peakCache.set(key, PEQ.peak(prof, SR));
+  return peakCache.get(key);
+}
+function clipStatus() {
+  const pk = profilePeak(set.peq);
+  const why = [];
+  let lvl = 'ok';
+  if (D.clips > 0) { lvl = 'r'; why.push('已检测到 ' + D.clips + ' 个采样超出满幅（最近在 ' + fmt(D.clipAt) + ' 附近）'); }
+  if (pk && pk.db > 0.005) { lvl = 'r'; why.push('当前 PEQ 最大增益 +' + pk.db.toFixed(2) + ' dB（' + Math.round(pk.f) + ' Hz），满幅段落会削顶'); }
+  if (lvl !== 'r') {
+    if (D.near > 0) { lvl = 'y'; why.push('已有 ' + D.near + ' 个采样接近满幅（高于 −0.2 dBFS，最近在 ' + fmt(D.nearAt) + ' 附近）'); }
+    if (pk && pk.db > -1) { lvl = 'y'; why.push('当前 PEQ 余量仅 ' + (-pk.db).toFixed(2) + ' dB（峰值在 ' + Math.round(pk.f) + ' Hz），瞬态可能超出'); }
+  }
+  return { lvl, why, peakDb: pk ? +pk.db.toFixed(2) : null };
+}
+function renderClip() {
+  const st = clipStatus(), box = $('clipWarn'), pb = $('peqBtn');
+  box.hidden = st.lvl === 'ok';
+  box.className = 'clipwarn ' + st.lvl;
+  box.innerHTML = (st.lvl === 'r' ? '<b>很可能削顶</b>：' : st.lvl === 'y' ? '<b>可能削顶</b>：' : '') + st.why.join('；');
+  pb.classList.toggle('wy', st.lvl === 'y'); pb.classList.toggle('wr', st.lvl === 'r');
+  if (st.lvl !== D.clipLvl) { D.clipLvl = st.lvl; log('clip.' + st.lvl, { why: st.why, peakDb: st.peakDb, clips: D.clips, near: D.near }); }
+}
+
+/* ---------- Engine ---------- */
+const D = window.__D = { near: 0, clipAt: 0, nearAt: 0, clipLvl: '', held: [], appendedEnd: 0, aheadCap: AHEAD, quota: 0, quotaLogged: false, pcm: null, frames: 0, el: null, ms: null, sb: null, run: null, queue: [], seq: 0, eos: false, appended: 0, clips: 0, pendingSeek: null, pendingPlay: null, peqSwitch: null, lat: { play: [], seekBuffered: [], seekRestart: [], peq: [] }, tracks: [] };
+
+function newRun(f0, profile, xfadeFrom) {
+  const run = { f: f0, start: f0, cas: new Cascade(profile), profile, xf: null, first: true, fadeIn: xfadeFrom === undefined };
+  run.cas.warm(D.pcm, f0);
+  if (xfadeFrom !== undefined) { const old = new Cascade(xfadeFrom); old.warm(D.pcm, f0); run.xf = { old, n: Math.round(set.xfadeMs / 1000 * SR) }; }
+  return run;
+}
+function produce(run) {
+  const n = Math.min(run.first ? FIRST : SEG, D.frames - run.f);
+  if (n <= 0) return null;
+  const out = [new Float32Array(n), new Float32Array(n)];
+  run.cas.process(D.pcm, run.f, n, out);
+  if (run.xf && run.xf.n > 0) {
+    const m = Math.min(run.xf.n, n), o = [new Float32Array(m), new Float32Array(m)];
+    run.xf.old.process(D.pcm, run.f, m, o);
+    for (let c = 0; c < 2; c++) for (let i = 0; i < m; i++) { const g = i / m; out[c][i] = o[c][i] * (1 - g) + out[c][i] * g; }
+  }
+  run.xf = null;
+  if (run.fadeIn) {
+    /* A new run starts mid-waveform (or at a hard onset): 8 ms fade-in avoids the click. */
+    const m = Math.min(n, Math.round(0.008 * SR));
+    for (let c = 0; c < 2; c++) for (let i = 0; i < m; i++) out[c][i] *= i / m;
+    run.fadeIn = false;
+  }
+  meter(out, n, run.f);
+  const bytes = FMP4.segment({ format: set.fmt, seq: ++D.seq, baseFrame: run.f, channels: out });
+  run.f += n; run.first = false;
+  return bytes;
+}
+
+/* Every SourceBuffer operation goes through one queue, one at a time. */
+function enqueue(op) { D.queue.push(op); pump(); }
+function pump() {
+  if (!D.sb || D.sb.updating || !D.queue.length) return;
+  const op = D.queue.shift();
+  try {
+    if (op.type === 'append') { D.sb.appendBuffer(op.data); D.appended++; D.quotaLogged = false; }
+    else if (op.type === 'remove') { if (op.end > op.start) D.sb.remove(op.start, op.end); else pump(); }
+    else if (op.type === 'duration') { D.ms.duration = op.value; pump(); }
+    else if (op.type === 'eos') { if (D.ms.readyState === 'open') D.ms.endOfStream(); pump(); }
+  } catch (e) {
+    if (e.name === 'QuotaExceededError' && op.type === 'append') {
+      /* MMS quota on iPhone is small (~15 s of float PCM). Free what is behind the playhead, cap the
+         look-ahead to what actually fits, and retry later; log once per episode instead of per retry. */
+      D.quota++;
+      const lead = D.run ? D.run.f / SR - D.el.currentTime : 0;
+      D.aheadCap = Math.max(4, Math.floor(lead) - 1);
+      if (!D.quotaLogged) { D.quotaLogged = true; log('sb.quota', { lead: +lead.toFixed(1), aheadCap: D.aheadCap, behind: +behindSeconds().toFixed(1) }); }
+      D.queue.unshift(op);
+      D.queue.unshift({ type: 'remove', start: 0, end: Math.max(0, D.el.currentTime - 5) });
+      setTimeout(pump, 800);
+      return;
+    }
+    log('sb.error', { op: op.type, e: e.name, msg: e.message });
+  }
+}
+function fill() {
+  if (D.run && D.run.aac) return fillAac();
+  if (!D.run || !D.sb || D.queue.length > 1 || D.sb.updating) return;
+  if (D.ms.streaming === false && D.run.f / SR - D.el.currentTime > 5) return;   // MMS asked us to pause buffering
+  if (D.run.f >= D.frames) { if (!D.eos) { D.eos = true; enqueue({ type: 'eos' }); } return; }
+  /* Keep at most ~10 s behind the playhead so the quota goes to look-ahead. */
+  if (behindSeconds() > 15) { enqueue({ type: 'remove', start: 0, end: D.el.currentTime - 10 }); return; }
+  if (D.run.f / SR - D.el.currentTime < Math.min(AHEAD, D.aheadCap)) { const data = produce(D.run); if (data) enqueue({ type: 'append', data }); }
+}
+function behindSeconds() {
+  const b = D.sb && D.sb.buffered, t = D.el ? D.el.currentTime : 0;
+  if (!b || !b.length) return 0;
+  for (let i = 0; i < b.length; i++) if (t >= b.start(i) && t <= b.end(i)) return t - b.start(i);
+  return b.start(0) < t ? t - b.start(0) : 0;
+}
+setInterval(fill, 120);
+
+/* ---------- AAC path: WebCodecs AAC-LC → fMP4 → MMS ----------
+   All AAC frames of every run sit on one global grid (multiples of 1024 frames), so runs can replace
+   each other exactly at frame boundaries. Each run starts encoding ~85 ms before its target with real
+   audio (old profile for PEQ switches), its first ceil(priming/1024) frames are dropped, and the
+   timeline is shifted by the priming so currentTime matches what is heard. */
+const AAC_PRE = 4096, AAC_AHEAD = 150, AAC_BITRATE = 256000;
+/* WebKit hands (nearly) everything appended to the system renderer when the data is small (AAC), so
+   any SourceBuffer removal ahead of the playhead flushes it (audible ~0.1 s stall). Encoded segments
+   therefore wait in JS (D.held) and are appended just in time: ~3 s ahead in the foreground, up to
+   AAC_AHEAD when hidden/locked. PEQ switches then append the new profile after the appended end,
+   removing nothing. */
+const APPEND_VISIBLE = 3, SWITCH_TAIL_MAX = 6, SPLICE_DROP = 6;
+function sliceRange(c, a, n) {
+  const out = new Float32Array(n), src = D.pcm[c];
+  const lo = Math.max(0, a), hi = Math.min(D.frames, a + n);
+  if (hi > lo) out.set(src.subarray(lo, hi), lo - a);
+  return out;
+}
+function newAacRun(f0, profile, preProfile, crossfade, spliceAt) {
+  const pr = PRIME();
+  let drop = Math.ceil(pr / 1024), s0;
+  if (spliceAt !== undefined) {
+    /* Continue exactly at an appended frame boundary: encode from further back (old profile) and drop
+       more frames, so the first kept frame starts at spliceAt with the encoder already settled. */
+    drop = SPLICE_DROP; s0 = spliceAt + pr - drop * 1024; f0 = spliceAt;
+    var spliced = true;
+  } else s0 = Math.max(pr - drop * 1024, Math.floor((f0 - AAC_PRE - pr) / 1024) * 1024 + pr);
+  const run = { aac: true, spliced: !!spliced, s: s0, f: s0, f0, W: s0 - pr + drop * 1024, drop, pr, out: 0, pending: [], muxed: 0, flushed: false, first: true, profile };
+  run.main = new Cascade(profile);
+  if (preProfile !== undefined) {
+    run.pre = new Cascade(preProfile); run.pre.warm(D.pcm, s0); run.main.warm(D.pcm, f0);
+    run.xfN = crossfade ? Math.round(set.xfadeMs / 1000 * SR) : 0;
+  } else { run.pre = null; run.main.warm(D.pcm, s0); run.xfN = 0; run.f0 = s0; }
+  run.enc = new AudioEncoder({ output: (chunk) => onAacChunk(run, chunk), error: (e) => log('aac.error', { e: e.name, msg: e.message }) });
+  run.enc.configure({ codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: AAC_BITRATE });
+  return run;
+}
+function closeRun(run) { if (run && run.aac) { run.dead = true; try { run.enc.close(); } catch (e) {} } }
+function feedAac(run, n) {
+  const a = run.f, b = a + n;
+  const src = [sliceRange(0, a, n), sliceRange(1, a, n)], out = [new Float32Array(n), new Float32Array(n)];
+  if (!run.pre) run.main.process(src, 0, n, out);
+  else {
+    const preEnd = Math.min(b, run.f0 + run.xfN);
+    if (preEnd > a) { const m = preEnd - a, o = [new Float32Array(m), new Float32Array(m)]; run.pre.process(src, 0, m, o); out[0].set(o[0]); out[1].set(o[1]); }
+    const ms = Math.max(a, run.f0);
+    if (b > ms) {
+      const m = b - ms, off = ms - a, o = [new Float32Array(m), new Float32Array(m)];
+      run.main.process([src[0].subarray(off), src[1].subarray(off)], 0, m, o);
+      for (let c = 0; c < 2; c++) for (let i = 0; i < m; i++) {
+        const abs = ms + i;
+        if (abs < run.f0 + run.xfN) { const g = (abs - run.f0) / run.xfN; out[c][off + i] = out[c][off + i] * (1 - g) + o[c][i] * g; }
+        else out[c][off + i] = o[c][i];
+      }
+    }
+    if (b >= run.f0 + run.xfN) run.pre = null;
+  }
+  meter(out, n, a);
+  const data = new Float32Array(n * 2); data.set(out[0], 0); data.set(out[1], n);
+  run.enc.encode(new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((a - run.s) / SR * 1e6), data }));
+  run.f = b; run.first = false;
+}
+function onAacChunk(run, chunk) {
+  if (run !== D.run || run.dead) return;
+  const idx = run.out++;
+  if (idx < run.drop) return;                      // encoder priming
+  const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+  run.pending.push({ pos: run.s - run.pr + idx * 1024, data: b });
+  /* Right after a switch the new audio must be appended before the playhead reaches it: hand it over
+     immediately instead of waiting for the next fill tick. */
+  if (run.pending.length >= (run.muxed ? 47 : 8)) { flushPending(run); if (D.el && D.sb) appendHeld(); }
+}
+function flushPending(run) {
+  if (!run.pending.length) return;
+  const frames = run.pending.splice(0);
+  D.held.push({ start: frames[0].pos, end: frames[frames.length - 1].pos + 1024, data: FMP4.aacSegment({ seq: ++D.seq, baseFrame: frames[0].pos, frames: frames.map((x) => x.data) }) });
+  run.muxed += frames.length;
+}
+function appendHeld() {
+  const short = document.visibilityState === 'visible' && set.peqMode === 'seamless';
+  const target = (short ? APPEND_VISIBLE : Math.min(AAC_AHEAD, D.aheadCap)) * SR;
+  const ct = D.el.currentTime * SR;
+  while (D.held.length && D.appendedEnd - ct < target && D.queue.length < 3) {
+    const seg = D.held.shift();
+    if (seg.end <= D.appendedEnd) continue;          // stale (superseded) segment
+    enqueue({ type: 'append', data: seg.data });
+    D.appendedEnd = seg.end;
+  }
+}
+function fillAac() {
+  const run = D.run;
+  if (!run || !D.sb || D.queue.length > 2) return;
+  const ct = D.el.currentTime;
+  /* Appending from JS memory is cheap and must never wait: in the foreground only ~3 s are appended. */
+  appendHeld();
+  if (behindSeconds() > 15) { enqueue({ type: 'remove', start: 0, end: ct - 10 }); return; }
+  /* MMS "endstreaming" only asks us to pause producing (decode/encode work), not appending. */
+  if (D.ms.streaming === false && run.f / SR - ct > 10) return;
+  if (run.f < D.frames + run.pr + 2048) {
+    if (run.f / SR - ct < AAC_AHEAD && run.enc.encodeQueueSize < 3) feedAac(run, run.first ? (run.spliced ? SR / 4 : SR / 2) : SR);
+    if (run.pending.length && run.pending[0].pos / SR - ct < 1.5) flushPending(run);
+  } else if (!run.flushed) {
+    run.flushed = true;
+    run.enc.flush().then(() => { if (run === D.run && !run.dead) { flushPending(run); run.done = true; } }).catch(() => {});
+  }
+  appendHeld();
+  if (run.done && !D.held.length && !D.eos) { D.eos = true; enqueue({ type: 'eos' }); }
+}
+/* Remove from the start of a run's first kept frame; +half a frame so WebKit does not also drop the
+   previous frame (it removes frames that merely touch the start time). */
+const removeFromFrame = (W) => ({ type: 'remove', start: (W + 512) / SR, end: D.frames / SR + 2 });
+
+const bufferedAt = (t) => { const b = D.sb ? D.sb.buffered : null; if (!b) return false; for (let i = 0; i < b.length; i++) if (t >= b.start(i) && t < b.end(i) - 0.05) return true; return false; };
+function restart(t, why) {
+  const f0 = Math.max(0, Math.min(D.frames - 1, Math.floor(t * SR)));
+  D.queue.length = 0;
+  if (D.sb.updating) { try { D.sb.abort(); } catch (e) {} }
+  D.eos = false;
+  /* Keep what is buffered behind the target (cheap back-seeks); drop everything from the target on,
+     since the new run re-renders it continuously. */
+  if (set.fmt === 'aac') {
+    closeRun(D.run);
+    D.run = newAacRun(f0, profileFor(set.peq));
+    D.held = []; D.appendedEnd = D.run.W;
+    enqueue(removeFromFrame(D.run.W));
+  } else {
+    enqueue({ type: 'remove', start: f0 / SR, end: D.frames / SR + 1 });
+    D.run = newRun(f0, profileFor(set.peq));
+  }
+  log('run.restart', { at: +(f0 / SR).toFixed(3), why });
+  fill();
+}
+
+async function load() {
+  const tr = D.tracks[set.track];
+  $('loadBtn').disabled = true;
+  teardown();
+  const t0 = now();
+  let L, R;
+  if (tr.synthetic) {
+    const n = SR * 60; L = new Float32Array(n); R = new Float32Array(n);
+    for (let i = 0; i < n; i++) { L[i] = 0.25 * Math.sin(2 * Math.PI * 440 * i / SR); R[i] = 0.25 * Math.sin(2 * Math.PI * 660 * i / SR); }
+  } else {
+    const r = await fetch('/media/' + tr.id);
+    const total = +r.headers.get('Content-Length') || tr.size, reader = r.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('loadProg').firstChild.style.width = (got / total * 80) + '%'; $('loadInfo').textContent = '下载 ' + (got / 1048576).toFixed(1) + ' MB'; }
+    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    $('loadInfo').textContent = '解码中…';
+    const ab = await new OfflineAudioContext(2, 1, SR).decodeAudioData(buf.buffer);
+    L = ab.getChannelData(0); R = ab.numberOfChannels > 1 ? ab.getChannelData(1) : L;
+  }
+  D.pcm = [L, R]; D.frames = L.length;
+  D.clips = 0; D.near = 0; D.clipLvl = ''; renderClip();
+  $('loadProg').firstChild.style.width = '100%';
+  log('decoded', { sec: +(D.frames / SR).toFixed(1), ms: Math.round(now() - t0), mb: Math.round(D.frames * 8 / 1048576) });
+  $('loadInfo').textContent = '解码完成 ' + fmt(D.frames / SR) + '，用时 ' + Math.round(now() - t0) + ' ms';
+  attach();
+  $('loadBtn').disabled = false;
+}
+function teardown() {
+  if (D.el) { try { D.el.pause(); D.el.removeAttribute('src'); D.el.srcObject = null; D.el.load(); } catch (e) {} }
+  closeRun(D.run);
+  D.el = D.ms = D.sb = D.run = null; D.queue = []; D.held = []; D.appendedEnd = 0; D.eos = false; D.seq = 0; D.aheadCap = AHEAD; D.quotaLogged = false;
+}
+function attach() {
+  const MMS = window.ManagedMediaSource || window.MediaSource;
+  const el = new Audio(), ms = new MMS();
+  el.disableRemotePlayback = true;
+  el.preload = 'auto';
+  D.el = el; D.ms = ms;
+  ['playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended', 'error'].forEach((type) => el.addEventListener(type, () => {
+    if (el !== D.el) return;
+    log('el.' + type, { ct: +el.currentTime.toFixed(3), rs: el.readyState, err: type === 'error' && el.error ? el.error.code + ' ' + (el.error.message || '') : undefined });
+  }));
+  el.addEventListener('timeupdate', renderTime);
+  el.addEventListener('playing', () => { if (D.pendingPlay) { const ms = Math.round(now() - D.pendingPlay); D.lat.play.push(ms); log('play.audible', { ms }); D.pendingPlay = null; } if (D.pendingSeek) settleSeek(); });
+  el.addEventListener('seeked', () => { if (D.pendingSeek && el.paused) settleSeek(); });
+  el.addEventListener('seeking', () => {
+    const t = el.currentTime, buffered = bufferedAt(t);
+    D.pendingSeek = { t0: now(), kind: buffered ? 'seekBuffered' : 'seekRestart' };
+    log('seek', { to: +t.toFixed(3), buffered });
+    if (!buffered) restart(t, 'seek');
+  });
+  el.addEventListener('waiting', () => {
+    /* A real gap (e.g. eviction): not during a seek, which restarts on its own. */
+    if (el.seeking || D.pendingSeek) return;
+    if (!bufferedAt(el.currentTime) && D.run && Math.abs(D.run.f / SR - el.currentTime) > 2) restart(el.currentTime, 'gap');
+  });
+  el.addEventListener('ended', render);
+  el.addEventListener('pause', render);
+  el.addEventListener('play', render);
+  ms.addEventListener('startstreaming', () => { log('mms.startstreaming'); fill(); });
+  ms.addEventListener('endstreaming', () => log('mms.endstreaming'));
+  ms.addEventListener('sourceopen', () => {
+    if (ms !== D.ms) return;
+    D.sb = ms.addSourceBuffer(FMP4.codec(set.fmt));
+    D.sb.addEventListener('updateend', () => { pump(); fill(); });
+    D.sb.addEventListener('error', () => log('sb.error.event'));
+    if (D.sb.onbufferedchange !== undefined) D.sb.addEventListener('bufferedchange', () => {});
+    enqueue({ type: 'append', data: set.fmt === 'aac' ? FMP4.initAac({ sampleRate: SR, channels: 2, bitrate: AAC_BITRATE }) : FMP4.init({ format: set.fmt, sampleRate: SR, channels: 2 }) });
+    enqueue({ type: 'duration', value: D.frames / SR });
+    D.held = []; D.appendedEnd = 0;
+    D.run = set.fmt === 'aac' ? newAacRun(0, profileFor(set.peq)) : newRun(0, profileFor(set.peq));
+    log('mms.open', { kind: window.ManagedMediaSource ? 'ManagedMediaSource' : 'MediaSource', fmt: set.fmt });
+    fill();
+  }, { once: true });
+  if (window.ManagedMediaSource) { try { el.srcObject = ms; } catch (e) { el.src = URL.createObjectURL(ms); } } else el.src = URL.createObjectURL(ms);
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  setupMediaSession();
+  render();
+}
+function settleSeek() {
+  const p = D.pendingSeek; D.pendingSeek = null;
+  const ms = Math.round(now() - p.t0);
+  D.lat[p.kind].push(ms);
+  log(p.kind === 'seekBuffered' ? 'seek.done.buffered' : 'seek.done.restart', { ms, playing: !D.el.paused });
+}
+
+function play() { if (!D.el) return; D.pendingPlay = now(); log('play.req', { ct: +D.el.currentTime.toFixed(3) }); D.el.play().catch((e) => log('play.error', { e: e.name })); }
+function pause() { if (!D.el) return; log('pause.req'); D.el.pause(); }
+function seek(t, why) { if (!D.el || !D.frames) return; t = Math.max(0, Math.min(D.frames / SR - 0.3, t)); log('seek.req', { to: +t.toFixed(2), why }); D.el.currentTime = t; }
+
+/* PEQ switch.
+   immediate (default): cross-fade ~leadMs after the playhead and replace what is buffered after it. WebKit
+     flushes its renderer, which can cost one brief silence (no pop); used because the user prefers speed.
+   seamless: continue after what has already been appended (AAC keeps only ~3 s appended in the
+     foreground), removing nothing; slower (~2–4 s). */
+function switchPeq(key) {
+  const old = profileFor(set.peq);
+  set.peq = key; save(); render();
+  D.clips = 0; D.near = 0; D.clipLvl = ''; renderClip();          // runtime counters describe the current profile only
+  if (!D.el || !D.run) return;
+  const aac = set.fmt === 'aac', ct = D.el.currentTime;
+  const tail = D.appendedEnd / SR - ct;
+  const startSwitch = (atFrame, mode, extra) => {
+    D.peqSwitch = { at: atFrame / SR, t0: now(), to: key };
+    lastSwitchAt = performance.now();
+    pendingUi(true);
+    log('peq.switch', Object.assign({ to: key, mode, effectiveAt: +(atFrame / SR).toFixed(3), ct: +ct.toFixed(3), fmt: set.fmt }, extra || {}));
+    fill();
+  };
+  if (aac) {
+    let W;
+    if (set.peqMode === 'seamless' && tail <= SWITCH_TAIL_MAX) W = D.appendedEnd;
+    else W = Math.min(D.appendedEnd, Math.ceil((ct + set.leadMs / 1000) * SR / 1024) * 1024);
+    if (W >= D.frames) return;
+    closeRun(D.run);
+    D.held = []; D.eos = false;
+    D.run = newAacRun(W, profileFor(key), old, true, W);
+    if (W < D.appendedEnd) {
+      /* Queued appends still run first; the removal is queued after them, then the new run continues at W. */
+      enqueue(removeFromFrame(W));
+      if (!set.keepBehind) enqueue({ type: 'remove', start: 0, end: Math.max(0, ct - 1) });
+      D.appendedEnd = W;
+      startSwitch(W, 'flush', { leadMs: set.leadMs, tailSec: +tail.toFixed(2) });
+    } else startSwitch(W, 'splice', { tailSec: +tail.toFixed(2) });
+    return;
+  }
+  const lead = set.peqMode === 'seamless' ? Math.max(2000, set.leadMs) : set.leadMs;
+  const f0 = Math.floor((ct + lead / 1000) * SR);
+  if (f0 >= D.frames) return;
+  /* No abort and no dropped appends: queued appends finish first, then the removal, then the new run. */
+  D.eos = false;
+  enqueue({ type: 'remove', start: f0 / SR, end: D.frames / SR + 1 });
+  if (!set.keepBehind) enqueue({ type: 'remove', start: 0, end: Math.max(0, ct - 1) });
+  D.run = newRun(f0, profileFor(key), old); D.run.first = true;
+  startSwitch(f0, 'pcm', { leadMs: lead });
+}
+
+/* Immediate feedback while a PEQ change is on its way: a thin bar fills over the expected delay. */
+function pendingUi(on) {
+  const sel = [document.querySelector('#peqSeg button[aria-pressed="true"]'), $('peqBtn')];
+  document.querySelectorAll('.pending').forEach((b) => b.classList.remove('pending'));
+  if (!on || !D.el) return;
+  const ms = Math.max(300, Math.round(((D.peqSwitch ? D.peqSwitch.at : 0) - D.el.currentTime) * 1000));
+  sel.forEach((b) => { if (!b) return; b.style.setProperty('--lead', ms + 'ms'); void b.offsetWidth; b.classList.add('pending'); });
+}
+
+/* ---------- Media Session ---------- */
+function setupMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const ms = navigator.mediaSession, tr = D.tracks[set.track];
+  try { ms.metadata = new MediaMetadata({ title: tr ? tr.name.replace(/\.[^.]+$/, '') : '测试', artist: '路线 D', album: 'MMS + PCM' }); } catch (e) {}
+  const h = { play: () => { log('ms.play'); play(); }, pause: () => { log('ms.pause'); pause(); },
+    seekbackward: (d) => seek(D.el.currentTime - ((d && d.seekOffset) || 10), 'lockscreen'),
+    seekforward: (d) => seek(D.el.currentTime + ((d && d.seekOffset) || 10), 'lockscreen'),
+    seekto: (d) => seek(d.seekTime, 'lockscreen') };
+  Object.keys(h).forEach((k) => { try { ms.setActionHandler(k, h[k]); } catch (e) {} });
+}
+
+/* ---------- UI ---------- */
+const CHECKS = [
+  ['测试音', '选「合成测试音」载入并播放：左耳 440 Hz、右耳 660 Hz 干净纯音，没有噪声或爆音', '用来确认 PCM 封装和字节序正确'],
+  ['起播', '首次播放、暂停后继续：无咔哒，延迟可接受', ''],
+  ['暂停', '连续暂停/继续 5 次：无爆音，恢复时不回放暂停前的声音', '路线 A 的老问题，这里应该没有'],
+  ['跳转-已缓冲', '在已缓冲范围内拖动（往回拖、往前拖不远）：无旧音频，延迟低', ''],
+  ['跳转-未缓冲', '点「跳到未缓冲处」或拖到很远：无旧音频，记录延迟', ''],
+  ['连跳', '「连跳 5 次」：只听到最后位置', ''],
+  ['PEQ 切换', '「立即生效」：约 0.3 s 生效；允许一次短暂静音，不能有爆音', '断音会记为 stall；可与「无缝」对比'],
+  ['削顶提示', 'PEQ A 显示黄色"可能削顶"（余量不足 1 dB）；关 / B 时提示消失；出现红色时确实听到或记录到超出', ''],
+  ['PEQ 一致', '与路线 A+ 页同一配置听感一致', ''],
+  ['锁屏控制', '锁屏 / 控制中心：播放、暂停、快进快退、拖动可用', ''],
+  ['后台播放', '播放中锁屏 5 分钟以上：一直有声音，不会在约 1 分钟后停下', '后台时 JS 若被暂停，只剩 60 秒缓冲；看 mms.endstreaming 记录'],
+  ['后台-暂停后', '暂停 → 后台 1 分钟以上 → 回来播放：直接有声音，无需任何恢复操作', '路线 D 没有 AudioContext，应当不存在冻结'],
+  ['路由变化', 'AirPods 切到 iPad 再切回、其他 App 占用音频后回来：能继续播放', ''],
+  ['延迟体感', '整体操作响应是否“无可感知延迟”', '']
+];
+let checks = (() => { try { return JSON.parse(localStorage.getItem(CKEY)) || {}; } catch (e) { return {}; } })();
+function renderChecks() {
+  $('checks').innerHTML = CHECKS.map(([id, text, hint]) => '<div class="check"><p>' + text + (hint ? '<small>' + hint + '</small>' : '') + '</p>' +
+    '<button class="mark pass" data-check="' + id + '" data-v="pass" aria-pressed="' + (checks[id] === 'pass') + '" aria-label="通过">✓</button>' +
+    '<button class="mark fail" data-check="' + id + '" data-v="fail" aria-pressed="' + (checks[id] === 'fail') + '" aria-label="未通过">✕</button></div>').join('');
+}
+let dragging = false;
+function renderTime() {
+  const el = D.el, d = D.frames / SR || 0, c = el ? el.currentTime : 0;
+  if (!dragging) { $('scrub').value = d ? Math.round(c / d * 1000) : 0; $('scrub').style.setProperty('--p', (d ? c / d * 100 : 0) + '%'); }
+  $('tCur').textContent = fmt(c); $('tDur').textContent = fmt(d); $('barTime').textContent = fmt(c) + ' / ' + fmt(d);
+  checkEffective();
+  if ('mediaSession' in navigator && el && navigator.mediaSession.setPositionState && d) { try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(c, d), playbackRate: 1 }); } catch (e) {} }
+}
+function render() {
+  document.querySelectorAll('#peqSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.peq === set.peq)));
+  document.querySelectorAll('#fmtSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fmt === set.fmt)));
+  document.querySelectorAll('#modeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === set.peqMode)));
+  const pb = $('peqBtn'); pb.textContent = set.peq === 'off' ? 'PEQ 关' : 'PEQ ' + set.peq; pb.classList.toggle('on', set.peq !== 'off');
+  const playing = D.el && !D.el.paused;
+  $('playBtn').innerHTML = playing ? '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/></svg>'
+    : '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+  renderTime();
+}
+const median = (a) => { if (!a.length) return '—'; const s = a.slice(-10).sort((x, y) => x - y); return s[Math.floor(s.length / 2)] + ' ms（' + a.length + ' 次）'; };
+setInterval(() => {
+  const el = D.el, sb = D.sb, rows = [];
+  rows.push(['MMS', D.ms ? D.ms.readyState + (D.ms.streaming !== undefined ? ' · streaming ' + D.ms.streaming : '') : '—']);
+  if (sb) {
+    const r = []; for (let i = 0; i < sb.buffered.length; i++) r.push(fmt(sb.buffered.start(i)) + '–' + fmt(sb.buffered.end(i)));
+    rows.push(['已缓冲', r.join(', ') || '无'], ['已处理到', D.run ? fmt(D.run.f / SR) + '（领先 ' + Math.round(D.run.f / SR - el.currentTime) + ' s，上限 ' + Math.min(AHEAD, D.aheadCap) + ' s）' : '—'], ['已追加领先 / JS 暂存', D.el ? (D.appendedEnd / SR - D.el.currentTime).toFixed(1) + ' s / ' + (D.held.length ? ((D.held[D.held.length - 1].end - D.held[0].start) / SR).toFixed(0) + ' s' : '0 s') : '—'], ['配额超限次数', D.quota], ['卡顿（≥60 ms）', D.stalls || 0], ['队列 / 已追加', D.queue.length + ' / ' + D.appended]);
+  }
+  if (el) rows.push(['媒体', 'readyState ' + el.readyState + ' · ' + (el.paused ? '暂停' : '播放')]);
+  rows.push(['起播延迟', median(D.lat.play)], ['已缓冲跳转', median(D.lat.seekBuffered)], ['未缓冲跳转', median(D.lat.seekRestart)], ['PEQ 生效', median(D.lat.peq)],
+    ['超出满幅 / 接近满幅（采样数）', '<span class="' + (D.clips ? 'warn' : 'good') + '">' + D.clips + '</span> / ' + D.near], ['audioSession', navigator.audioSession ? navigator.audioSession.type : '不支持'], ['页面', document.visibilityState]);
+  $('diag').innerHTML = rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('');
+}, 400);
+function checkEffective() {
+  if (!D.peqSwitch || !D.el || D.el.currentTime < D.peqSwitch.at) return;
+  const ms = Math.round(now() - D.peqSwitch.t0); D.lat.peq.push(ms);
+  log('peq.effective', { to: D.peqSwitch.to, ms }); D.peqSwitch = null; pendingUi(false);
+}
+/* Stall detector: playback position not advancing while playing (e.g. the brief dropout on PEQ switch). */
+let lastCt = -1, stallMs = 0, lastTick = performance.now(), lastSwitchAt = 0;
+setInterval(() => {
+  const t = performance.now(), dt = t - lastTick; lastTick = t;
+  const el = D.el;
+  checkEffective();
+  if (!el || el.paused || el.seeking || document.visibilityState !== 'visible') { lastCt = -1; stallMs = 0; return; }
+  if (el.currentTime === lastCt) stallMs += dt;
+  else {
+    if (stallMs >= 60) { log('stall', { ms: Math.round(stallMs), ct: +el.currentTime.toFixed(3), sinceSwitchMs: lastSwitchAt ? Math.round(t - lastSwitchAt) : null, leadMs: set.leadMs }); D.stalls = (D.stalls || 0) + 1; }
+    stallMs = 0;
+  }
+  lastCt = el.currentTime;
+}, 30);
+document.addEventListener('visibilitychange', () => { if (D.run && D.run.aac && D.el) fill(); });
+document.addEventListener('visibilitychange', () => log('page.' + document.visibilityState, D.el ? { ct: +D.el.currentTime.toFixed(2), paused: D.el.paused, lead: D.run ? Math.round(D.run.f / SR - D.el.currentTime) : null, appended: +(D.appendedEnd / SR - D.el.currentTime).toFixed(1) } : undefined));
+
+const scrub = $('scrub');
+scrub.addEventListener('input', () => { dragging = true; scrub.style.setProperty('--p', scrub.value / 10 + '%'); $('tPreview').textContent = '→ ' + fmt(scrub.value / 1000 * D.frames / SR); });
+scrub.addEventListener('change', () => { dragging = false; $('tPreview').textContent = ''; seek(scrub.value / 1000 * D.frames / SR, 'scrub'); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.peq) { switchPeq(b.dataset.peq); return; }
+  if (b.dataset.mode) { set.peqMode = b.dataset.mode; save(); render(); log('peq.mode', { mode: set.peqMode }); fill(); return; }
+  if (b.dataset.fmt) {
+    if (b.dataset.fmt === 'aac') {
+      if (typeof AudioEncoder === 'undefined') { alert('此浏览器没有 WebCodecs AudioEncoder'); return; }
+      if (!confirm('安全确认：请先在「AAC 探测」页用外放试听过 −40 dBFS 测试音且声音干净。首次用 AAC 播放音乐时也请先用外放、低音量。继续？')) return;
+    }
+    set.fmt = b.dataset.fmt; save(); render(); log('fmt', { fmt: set.fmt, note: '重新载入后生效', priming: PRIME() }); return;
+  }
+  if (b.dataset.check) { checks[b.dataset.check] = checks[b.dataset.check] === b.dataset.v ? '' : b.dataset.v; try { localStorage.setItem(CKEY, JSON.stringify(checks)); } catch (err) {} renderChecks(); return; }
+  const dur = D.frames / SR;
+  switch (b.dataset.act) {
+    case 'load': load().catch((err) => { log('load.error', { e: err.name, msg: err.message }); $('loadInfo').textContent = '失败：' + err.message; $('loadBtn').disabled = false; }); break;
+    case 'toggle': if (D.el) (D.el.paused ? play() : pause()); break;
+    case 'back10': if (D.el) seek(D.el.currentTime - 10, 'button'); break;
+    case 'fwd10': if (D.el) seek(D.el.currentTime + 10, 'button'); break;
+    case 'seek0': seek(0, 'button'); break;
+    case 'seekfar': if (D.el) seek((D.el.currentTime + AHEAD + 20) % Math.max(1, dur - 1), 'unbuffered'); break;
+    case 'burst': if (dur) for (let i = 0; i < 5; i++) setTimeout(() => seek(Math.random() * dur * 0.9, 'burst#' + (i + 1)), i * 90); break;
+    case 'peqCycle': switchPeq(set.peq === 'off' ? 'A' : set.peq === 'A' ? 'B' : 'off'); break;
+    case 'clearTrace': trace.length = 0; $('trace').innerHTML = ''; break;
+    case 'upload': upload(); break;
+  }
+});
+$('lead').addEventListener('change', (e) => { set.leadMs = Math.max(100, Math.min(5000, +e.target.value || 2000)); save(); });
+$('xfade').addEventListener('change', (e) => { set.xfadeMs = Math.max(0, Math.min(300, +e.target.value || 0)); save(); });
+$('track').addEventListener('change', (e) => { set.track = +e.target.value; save(); $('title').textContent = D.tracks[set.track].name; });
+$('note').addEventListener('change', () => { try { localStorage.setItem('proto.playerD.note', $('note').value); } catch (e) {} });
+
+async function upload() {
+  const body = { kind: 'route-d', at: new Date().toISOString(), ua: navigator.userAgent, settings: set, checks, note: $('note').value, latency: D.lat, clips: D.clips, near: D.near, clipStatus: clipStatus(), appended: D.appended, quota: D.quota, aheadCap: D.aheadCap,
+    mms: window.ManagedMediaSource ? 'ManagedMediaSource' : 'MediaSource', audioSession: navigator.audioSession ? navigator.audioSession.type : null, trace };
+  try { const r = await fetch('/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); $('uploadInfo').textContent = '已发送：' + (await r.json()).saved; }
+  catch (e) { $('uploadInfo').textContent = '发送失败：' + e.message; }
+}
+
+/* ---------- Boot ---------- */
+$('lead').value = set.leadMs; $('xfade').value = set.xfadeMs; $('keepBehind').checked = set.keepBehind;
+$('keepBehind').addEventListener('change', (e) => { set.keepBehind = e.target.checked; save(); log('keepBehind', { on: set.keepBehind }); });
+try { $('note').value = localStorage.getItem('proto.playerD.note') || ''; } catch (e) {}
+renderChecks(); render(); renderClip();
+if (!window.ManagedMediaSource && !window.MediaSource) { $('loadInfo').textContent = '此浏览器不支持 MediaSource'; $('loadBtn').disabled = true; }
+fetch('/media/list.json').then((r) => r.json()).then((list) => {
+  D.tracks = list.concat([{ id: -1, name: '合成测试音（左 440 Hz / 右 660 Hz，60 秒）', synthetic: true }]);
+  $('track').innerHTML = D.tracks.map((t, i) => '<option value="' + i + '">' + t.name.replace(/[<>&]/g, '') + '</option>').join('');
+  if (!D.tracks[set.track]) set.track = 0;
+  $('track').value = String(set.track);
+  $('title').textContent = D.tracks[set.track].name;
+  log('boot', { tracks: list.length, mms: !!window.ManagedMediaSource, ua: navigator.userAgent.slice(0, 120) });
+});
+})();
+</script>
+</body>
+</html>

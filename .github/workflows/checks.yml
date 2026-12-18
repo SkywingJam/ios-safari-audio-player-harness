@@ -1,0 +1,24 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline:
+    # Engine unit tests and the judge's layer-1 self-test. Both are offline: no browser, no audio device.
+    # macOS because the self-test encodes AAC with Apple's afconvert.
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+      - name: Engine unit tests
+        working-directory: engine
+        run: npm test
+      - name: Judge self-test (layer 1)
+        run: harness/verify --fast

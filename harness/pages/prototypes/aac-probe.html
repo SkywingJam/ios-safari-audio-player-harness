@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16172e">
+<title>AAC 探测</title>
+<style>
+:root{--bg:#16172e;--surface:#1f2040;--line:#383951;--ink:#f4efdf;--muted:#b3afc7;--accent:#ead69b;--on-accent:#25243c;--ok:#9fd8a8;--bad:#f2a7a0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC",sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-family:"Songti SC",serif;font-size:22px;margin:0}
+p{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+pre{white-space:pre-wrap;word-break:break-all;font-size:11px;margin:0;font-family:ui-monospace,Menlo,monospace}
+button{font:inherit;min-height:48px;width:100%;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:15px}
+button.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.warn{color:var(--bad)}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <div><h1>AAC 编码探测</h1><p>测量 WebCodecs AAC-LC 的编码器延迟，并检查 fMP4 AAC 能否经 ManagedMediaSource 播放。第一步全程静音。<a href="d.html">返回路线 D</a></p></div>
+  <button id="run">① 静音测量并发送结果</button>
+  <div class="card"><p class="warn">② 外放试听：请先摘下耳机、手机音量调到一半以下。播放 3 秒 −40 dBFS 的 440 Hz 测试音（AAC 编码 → MMS），应当是很轻的干净纯音。</p>
+    <button class="ghost" id="listen" style="margin-top:10px" disabled>② 外放试听 −40 dBFS 测试音</button></div>
+  <pre id="out" class="card">尚未运行</pre>
+</main>
+<script src="fmp4.js"></script>
+<script>
+(() => {
+'use strict';
+const SR = 48000, out = document.getElementById('out');
+const R = { kind: 'aac-probe', at: new Date().toISOString(), ua: navigator.userAgent };
+const show = () => { out.textContent = JSON.stringify(R, null, 1); };
+
+/* Encode planar stereo PCM with WebCodecs AAC-LC; returns access units and the AudioSpecificConfig. */
+async function encode(L, Rr, bitrate) {
+  const units = [];
+  let asc = null, err = null;
+  const enc = new AudioEncoder({
+    output: (chunk, meta) => {
+      const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+      units.push({ ts: chunk.timestamp, dur: chunk.duration, data: b });
+      if (meta && meta.decoderConfig && meta.decoderConfig.description && !asc) {
+        const d = meta.decoderConfig.description;
+        const raw = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d);
+        R.descriptionRaw = [...raw].map((x) => x.toString(16).padStart(2, '0')).join(' ');
+        asc = FMP4.ascFromDescription(raw);
+      }
+    },
+    error: (e) => { err = e; }
+  });
+  enc.configure({ codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate });
+  const N = L.length;
+  for (let off = 0; off < N; off += 4096) {
+    const n = Math.min(4096, N - off), data = new Float32Array(n * 2);
+    data.set(L.subarray(off, off + n), 0); data.set(Rr.subarray(off, off + n), n);
+    enc.encode(new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(off / SR * 1e6), data }));
+  }
+  await enc.flush(); enc.close();
+  if (err) throw err;
+  return { units, asc };
+}
+async function decode(units, asc) {
+  const parts = [];
+  let first = null, err = null;
+  const dec = new AudioDecoder({
+    output: (ad) => {
+      if (first === null) first = { ts: ad.timestamp, format: ad.format, frames: ad.numberOfFrames };
+      const n = ad.numberOfFrames, planar = /planar/.test(ad.format), buf = new Float32Array(planar ? n : n * ad.numberOfChannels);
+      ad.copyTo(buf, { planeIndex: 0, format: planar ? 'f32-planar' : 'f32' });
+      const ch0 = planar ? buf : buf.filter((_, i) => i % ad.numberOfChannels === 0);
+      parts.push(ch0); ad.close();
+    },
+    error: (e) => { err = e; }
+  });
+  dec.configure(Object.assign({ codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2 }, asc ? { description: asc } : {}));
+  for (const u of units) dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: u.ts, duration: u.dur, data: u.data }));
+  await dec.flush(); dec.close();
+  if (err) throw err;
+  let n = 0; for (const p of parts) n += p.length;
+  const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+  return { pcm: all, first };
+}
+async function playMms(units, asc, { muted }) {
+  const MMS = window.ManagedMediaSource || window.MediaSource;
+  const ms = new MMS(), a = new Audio();
+  a.disableRemotePlayback = true; a.muted = !!muted;
+  const opened = new Promise((res) => ms.addEventListener('sourceopen', res, { once: true }));
+  if (window.ManagedMediaSource) a.srcObject = ms; else a.src = URL.createObjectURL(ms);
+  await opened;
+  const sb = ms.addSourceBuffer(FMP4.codec('aac'));
+  const append = (buf) => new Promise((res, rej) => { sb.addEventListener('updateend', res, { once: true }); sb.addEventListener('error', () => rej(new Error('sb error')), { once: true }); sb.appendBuffer(buf); });
+  await append(FMP4.initAac({ sampleRate: SR, channels: 2, asc, bitrate: 256000 }));
+  const per = 94;
+  for (let i = 0, seq = 1; i < units.length; i += per, seq++) await append(FMP4.aacSegment({ seq, baseFrame: i * 1024, frames: units.slice(i, i + per).map((u) => u.data) }));
+  const buffered = [...Array(sb.buffered.length).keys()].map((i) => [+sb.buffered.start(i).toFixed(4), +sb.buffered.end(i).toFixed(4)]);
+  await a.play();
+  await new Promise((res) => setTimeout(res, 1500));
+  const r = { buffered, ctAfter1500ms: +a.currentTime.toFixed(3), paused: a.paused, error: a.error && a.error.code };
+  if (!muted) await new Promise((res) => setTimeout(res, 1600));
+  a.pause();
+  return r;
+}
+
+async function measure() {
+  document.getElementById('run').disabled = true;
+  R.env = { AudioEncoder: typeof AudioEncoder !== 'undefined', AudioDecoder: typeof AudioDecoder !== 'undefined', MMS: !!window.ManagedMediaSource, secure: window.isSecureContext };
+  show();
+  try {
+    /* Impulse at a known frame: where it lands after encode+decode gives the codec delay. */
+    const N = SR * 3, IMP = 20000, L = new Float32Array(N), Rr = new Float32Array(N);
+    L[IMP] = 0.9; Rr[IMP] = 0.9;
+    const { units, asc } = await encode(L, Rr, 256000);
+    R.encode = { units: units.length, expectedUnitsMin: Math.ceil(N / 1024), first: units.slice(0, 4).map((u) => [u.ts, u.dur, u.data.length]), last: units.slice(-2).map((u) => [u.ts, u.dur, u.data.length]),
+      asc: asc ? [...asc].map((b) => b.toString(16).padStart(2, '0')).join(' ') : null, ascFallback: [...FMP4.ascFor(SR, 2)].map((b) => b.toString(16).padStart(2, '0')).join(' ') };
+    const { pcm, first } = await decode(units, asc);
+    let pk = 0; for (let i = 1; i < pcm.length; i++) if (Math.abs(pcm[i]) > Math.abs(pcm[pk])) pk = i;
+    R.decode = { frames: pcm.length, encodedFrames: units.length * 1024, firstOutput: first, impulseIn: IMP, impulseOut: pk, delayFrames: pk - IMP, delayMs: +((pk - IMP) / SR * 1000).toFixed(2), peak: +Math.abs(pcm[pk]).toFixed(3) };
+    /* Route D uses this as the priming to drop; only a plausible AAC-LC value is stored. */
+    if (R.decode.delayFrames > 1000 && R.decode.delayFrames < 5000) { try { localStorage.setItem('proto.aac.priming', String(R.decode.delayFrames)); R.decode.stored = true; } catch (e) {} }
+    show();
+    /* Silent MMS check with a quiet tone. */
+    const T = new Float32Array(SR * 4); for (let i = 0; i < T.length; i++) T[i] = 0.01 * Math.sin(2 * Math.PI * 440 * i / SR);
+    const tone = await encode(T, T, 256000);
+    R.mmsSilent = await playMms(tone.units, tone.asc, { muted: true });
+    R.mmsSilent.units = tone.units.length;
+    window.__tone = tone;
+    document.getElementById('listen').disabled = false;
+  } catch (e) { R.fatal = e.name + ': ' + e.message; }
+  show();
+  try { const r = await fetch('/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(R) }); R.saved = (await r.json()).saved; } catch (e) { R.saved = 'failed: ' + e.message; }
+  show();
+  document.getElementById('run').disabled = false;
+  return R;
+}
+window.runMeasure = measure;
+document.getElementById('run').addEventListener('click', measure);
+document.getElementById('listen').addEventListener('click', async () => {
+  const b = document.getElementById('listen'); b.disabled = true;
+  try { R.mmsAudible = await playMms(window.__tone.units, window.__tone.asc, { muted: false }); } catch (e) { R.mmsAudible = { fatal: e.name + ': ' + e.message }; }
+  show(); b.disabled = false;
+});
+})();
+</script>
+</body>
+</html>

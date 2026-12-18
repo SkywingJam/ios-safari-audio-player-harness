@@ -1,0 +1,56 @@
+{
+  "version": 3,
+  "status": "两级评分。gate = 门槛，必须满足，计入 ok；goal = 目标，只报告当前值和距离，不计入 ok。每项的 confirmed 字段说明出处。",
+  "notes": {
+    "aggregation": "agg 指一次运行内对同类事件的汇总方式：max 为最差一次，median 为中位数，absMax/absMedian 先取绝对值；count/sum/value 为全程量。",
+    "relative": "relative 表示与同一次 verify 调用里测得的原生 <audio> 基线比较：限值 = 基线 + plusMs。基线取所有原生运行中该类事件的中位数（原生偶尔会卡住或落错位置，中位数可以抗住）。拿不到基线时，该项判为未测量，不能算通过。",
+    "missing": "某类事件在场景里出现了却没测到数值，判为不通过。",
+    "report": "report 表示只报告：给出每次事件的数值、每次运行的最大值（value）和合计（sum），状态为 info，不计入 ok。pending 是留给门槛的位置和提议值，评分不使用。",
+    "margins": "推断项的余量取自 2026-11-16 Safari 上原生 <audio> 的重复性：同一种子两次运行之间，各运行中位数的差别是接续约 30 ms、暂停停止约 45 ms、跳转落点约 1 ms、恢复落点数十毫秒；余量取这些差别的 1–2 倍，向上取整。"
+  },
+  "checks": {
+    "alignment.error_ms": { "validity": { "max": 10 }, "agg": "value", "confirmed": "沿用（有效性条件，不是质量项）", "why": "命令时刻与录音对齐的误差；超过时整次运行判为无效" },
+
+    "start.latency_ms":  { "gate": { "relative": { "plusMs": 50 }, "agg": "median" }, "goal": { "max": 150, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16", "goal": "用户已确认 2026-11-16（§1.1）" }, "why": "点击播放到出声" },
+    "resume.latency_ms": { "gate": { "relative": { "plusMs": 50 }, "agg": "median" }, "goal": { "max": 150, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16", "goal": "推断，待用户确认（§1.1 的「点击播放到出声」用于恢复播放）" }, "why": "暂停后继续到出声，含暂停中跳转后的继续" },
+    "seek.latency_ms":   { "gate": { "relative": { "plusMs": 50 }, "agg": "median" }, "goal": { "max": 300, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16", "goal": "用户已确认 2026-11-16（§1.1）" }, "why": "播放中跳转到听到目标位置" },
+
+    "seek.replay_ms":    { "gate": { "max": 10, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16（回放为 0，沿用 10 ms 量化容差）" }, "why": "跳转后又听到旧位置或错位音频（WebKit 294248 的特征）" },
+    "resume.replay_ms":  { "gate": { "max": 10, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16（回放为 0，沿用 10 ms 量化容差）" }, "why": "恢复后重放刚听过的音频或旧缓冲" },
+    "seek.continuation_ms": { "gate": { "relative": { "plusMs": 50 }, "agg": "median" }, "goal": { "max": 0, "agg": "max" }, "confirmed": { "gate": "推断，待用户确认（相对原生 + 50 ms）", "goal": "推断，待用户确认" }, "why": "跳转命令后旧位置不间断地多响的时长" },
+    "seek.stale_ms":     { "goal": { "max": 50, "agg": "max" }, "confirmed": { "goal": "推断，待用户确认（接续与回放已分别设门槛，总量只作参考）" }, "why": "跳转后所有非目标音频（接续 + 回放）" },
+    "resume.stale_ms":   { "goal": { "max": 50, "agg": "max" }, "confirmed": { "goal": "推断，待用户确认（同上）" }, "why": "恢复后所有非目标音频" },
+
+    "seek.pos_error_ms":   { "gate": { "relative": { "plusMs": 30 }, "agg": "absMedian" }, "goal": { "absMax": 30, "agg": "absMax" }, "confirmed": { "gate": "推断，待用户确认（相对原生 + 30 ms）", "goal": "推断，待用户确认（沿用原值 30 ms）" }, "why": "跳转落点与目标的偏差" },
+    "resume.pos_error_ms": { "gate": { "relative": { "plusMs": 50 }, "agg": "absMedian" }, "goal": { "absMax": 60, "agg": "absMax" }, "confirmed": { "gate": "推断，待用户确认（相对原生 + 50 ms）", "goal": "推断，待用户确认（沿用原值 60 ms）" }, "why": "恢复的位置与停下时位置（或暂停中跳转目标）的偏差" },
+    "resume.step_repeat_ms": { "gate": { "max": 60, "agg": "max", "perEvent": true }, "confirmed": { "gate": "用户已确认 2026-11-17：重复 ≤ 60 ms、跳过 ≤ 30 ms，以 iPhone 为准（不再是推断值）" }, "why": "7a：恢复时重放的时长（恢复出声的源位置早于暂停前最后听到的位置）；每次恢复都不超过门槛。原则：宁可小幅重复，不跳过" },
+    "resume.step_skip_ms": { "gate": { "max": 30, "agg": "max", "perEvent": true }, "knownIssue": { "platforms": ["mac"], "field": "skip", "minMs": 60, "maxMs": 90, "label": "已知问题：Mac/Mini 上 65–79 ms 的跳过（85.3 ms 即 4096 采样网格的余数，待引擎线程分析）；单独计数报告，不算新失败。超出这一形态（跳过 > 90 ms，或 30–60 ms）照常判失败" }, "confirmed": { "gate": "用户已确认 2026-11-17：重复 ≤ 60 ms、跳过 ≤ 30 ms，以 iPhone 为准（不再是推断值）" }, "why": "7a：恢复时跳过的时长（恢复出声的源位置晚于暂停前最后听到的位置）" },
+    "pause.stop_ms":       { "gate": { "relative": { "plusMs": 50 }, "agg": "median" }, "goal": { "max": 60, "agg": "max" }, "confirmed": { "gate": "推断，待用户确认（相对原生 + 50 ms）", "goal": "推断，待用户确认（沿用原值 60 ms）" }, "why": "暂停命令到声音完全停止" },
+    "seek_paused.audible_ms": { "gate": { "max": 0, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16" }, "why": "暂停状态下跳转不应发出任何声音" },
+
+    "peq.latency_ms":     { "gate": { "max": 500, "agg": "max" }, "goal": { "max": 100, "agg": "max" }, "confirmed": { "gate": "推断，待用户确认（维持原值 500 ms）", "goal": "用户已确认 2026-11-16（§1.1）" }, "why": "切换 PEQ 到新配置实际生效" },
+    "peq.silence_ms":     { "gate": { "max": 400, "agg": "max" }, "goal": { "max": 0, "agg": "max" }, "confirmed": { "gate": "用户已确认 2026-11-16", "goal": "用户已确认 2026-11-16" }, "why": "PEQ 切换过程中的静音" },
+    "peq.position_jumps": { "report": { "agg": "max" }, "confirmed": "2026-11-17 起只报告次数；闸门改为 peq.step_repeat_ms / peq.step_skip_ms（7b，每次错位不超过门槛）", "why": "PEQ 切换导致的位置跳变次数" },
+    "peq.step_repeat_ms": { "gate": { "max": 60, "agg": "max", "perEvent": true }, "confirmed": { "gate": "用户已确认 2026-11-17：重复 ≤ 60 ms、跳过 ≤ 30 ms，以 iPhone 为准（不再是推断值）" }, "why": "7b：每次 PEQ 切换重放已听过内容的时长；跨静音的另行标注" },
+    "peq.step_skip_ms": { "gate": { "max": 30, "agg": "max", "perEvent": true }, "knownIssue": { "platforms": ["mac"], "field": "skip", "minMs": 60, "maxMs": 90, "label": "已知问题：Mac/Mini 上 65–79 ms 的跳过（85.3 ms 即 4096 采样网格的余数，待引擎线程分析）；单独计数报告，不算新失败。超出这一形态（跳过 > 90 ms，或 30–60 ms）照常判失败" }, "confirmed": { "gate": "用户已确认 2026-11-17：重复 ≤ 60 ms、跳过 ≤ 30 ms，以 iPhone 为准（不再是推断值）" }, "why": "7b：每次 PEQ 切换跳过的内容时长；跨静音而位置照走时，即被静音吞掉的内容" },
+
+    "playback.dropouts":     { "gate": { "max": 0, "agg": "count" }, "confirmed": { "gate": "用户已确认 2026-11-16" }, "why": "稳定播放中 ≥5 ms 的断音或深度掉电平的次数" },
+    "playback.dropout_ms":   { "gate": { "max": 0, "agg": "sum" }, "confirmed": { "gate": "用户已确认 2026-11-16" }, "why": "稳定播放中断音的总时长" },
+    "playback.jumps":        { "gate": { "max": 0, "agg": "count" }, "confirmed": { "gate": "用户已确认 2026-11-16" }, "why": "未经命令的位置跳变" },
+    "playback.garbled":      { "gate": { "max": 0, "agg": "count" }, "confirmed": { "gate": "推断，待用户确认（维持原值）" }, "why": "≥10 ms 无法识别为任何源位置的声音" },
+    "playback.block_errors": { "gate": { "max": 0, "agg": "count" }, "confirmed": { "gate": "推断，待用户确认（维持原值）" }, "why": "稳定播放中解不出或判决明显变弱的 40 ms 块（短暂错位或回放）" },
+    "playback.step_repeat_ms": { "report": { "agg": "max", "also": "sum" }, "pending": { "status": "待用户决定", "proposal": { "gate": { "max": 30 }, "goal": { "max": 0 }, "by": "引擎线程提议 2026-11-16" } }, "confirmed": "只报告，不计入 ok；门槛待用户决定", "why": "稳定播放中每次轨迹变化重放的时长（不论是否计为跳变，跨静音的另行标注）" },
+    "playback.step_skip_ms":   { "report": { "agg": "max", "also": "sum" }, "pending": { "status": "待用户决定", "proposal": { "gate": { "max": 30 }, "goal": { "max": 0 }, "by": "引擎线程提议 2026-11-16" } }, "confirmed": "只报告，不计入 ok；门槛待用户决定", "why": "稳定播放中每次轨迹变化跳过的时长" },
+
+    "pops.steady":           { "gate": { "max": 0, "agg": "count" }, "confirmed": { "gate": "推断，待用户确认" }, "why": "稳定播放中（不在任何命令或 PEQ 切换附近）的爆音" },
+    "pops.boundary.start":   { "gate": { "relative": { "perEvent": true, "plus": 0 } }, "goal": { "max": 0 }, "confirmed": { "gate": "推断，待用户确认（每次事件不多于原生）", "goal": "推断，待用户确认" }, "why": "起播边界处的爆音（按每次事件计）" },
+    "pops.boundary.resume":  { "gate": { "relative": { "perEvent": true, "plus": 0 } }, "goal": { "max": 0 }, "confirmed": { "gate": "推断，待用户确认（每次事件不多于原生）", "goal": "推断，待用户确认" }, "why": "恢复边界处的爆音" },
+    "pops.boundary.pause":   { "gate": { "relative": { "perEvent": true, "plus": 0 } }, "goal": { "max": 0 }, "confirmed": { "gate": "推断，待用户确认（每次事件不多于原生）", "goal": "推断，待用户确认" }, "why": "暂停边界处的爆音" },
+    "pops.boundary.seek":    { "gate": { "relative": { "perEvent": true, "plus": 0 } }, "goal": { "max": 0 }, "confirmed": { "gate": "推断，待用户确认（每次事件不多于原生）", "goal": "推断，待用户确认" }, "why": "跳转边界处的爆音" },
+    "pops.peq":              { "goal": { "max": 0 }, "confirmed": { "goal": "用户已确认 2026-11-16（PEQ 切换时的爆音为 0 是目标）" }, "why": "PEQ 切换处的爆音" },
+
+    "clipping.samples":       { "gate": { "max": 0, "agg": "count" }, "confirmed": { "gate": "用户已确认 2026-11-16" }, "why": "|x| ≥ 0.999 的采样数" },
+    "sync.max_abs_offset_ms": { "gate": { "max": 50, "agg": "value" }, "confirmed": { "gate": "用户已确认 2026-11-16" }, "why": "页面 currentTime 与实际听到位置之差（字幕同步）" },
+    "drift.max_abs_ppm":      { "gate": { "max": 100, "agg": "value" }, "confirmed": { "gate": "推断，待用户确认（维持原值）" }, "why": "长段连续播放的速率偏差" }
+  }
+}

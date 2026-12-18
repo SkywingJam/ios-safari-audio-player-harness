@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16172e">
+<title>管线能力探测</title>
+<style>
+:root{--bg:#16172e;--surface:#1f2040;--line:#383951;--ink:#f4efdf;--muted:#b3afc7;--accent:#ead69b;--on-accent:#25243c;--ok:#9fd8a8;--bad:#f2a7a0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC",sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-family:"Songti SC",serif;font-size:22px;margin:0}
+p{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+h2{font-size:15px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-family:ui-monospace,Menlo,monospace}
+.y{color:var(--ok)}.n{color:var(--bad)}.m{color:var(--muted)}
+button{font:inherit;min-height:48px;width:100%;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:15px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>管线能力探测</h1>
+    <p>检查路线 D（前端 PEQ → 重新封装 → ManagedMediaSource → 原生 &lt;audio&gt;）在这台设备上是否可行。不会播放声音。<a href="./">返回播放器测试</a></p>
+  </div>
+  <button id="run">开始探测并发送结果</button>
+  <p id="status"></p>
+  <div id="out"></div>
+</main>
+<script src="peq-core.js"></script>
+<script>
+(() => {
+'use strict';
+const out = document.getElementById('out'), status = document.getElementById('status');
+const R = { at: new Date().toISOString(), ua: navigator.userAgent, kind: 'pipeline-probe' };
+const yes = (v) => v === true || v === 'probably' || v === 'maybe' ? '<span class="y">' + (v === true ? '支持' : v) + '</span>' : v === false || v === '' ? '<span class="n">不支持</span>' : '<span class="m">' + v + '</span>';
+function section(title, rows) {
+  out.insertAdjacentHTML('beforeend', '<section class="card"><h2>' + title + '</h2><table>' + rows.map(([k, v]) => '<tr><td>' + k + '</td><td>' + yes(v) + '</td></tr>').join('') + '</table></section>');
+}
+const TYPES = [
+  ['MP4 · FLAC（无损）', 'audio/mp4; codecs="flac"'], ['MP4 · ALAC（无损）', 'audio/mp4; codecs="alac"'],
+  ['MP4 · AAC-LC', 'audio/mp4; codecs="mp4a.40.2"'], ['MP4 · Opus', 'audio/mp4; codecs="opus"'],
+  ['MP4 · LPCM', 'audio/mp4; codecs="lpcm"'], ['MP4 · ipcm', 'audio/mp4; codecs="ipcm"'], ['MP4 · fpcm', 'audio/mp4; codecs="fpcm"'],
+  ['WebM · Opus', 'audio/webm; codecs="opus"'], ['MPEG（MP3）', 'audio/mpeg'], ['ADTS AAC', 'audio/aac'], ['WAV', 'audio/wav']
+];
+
+async function run() {
+  document.getElementById('run').disabled = true;
+  status.textContent = '探测中…';
+  out.innerHTML = '';
+  const MMS = window.ManagedMediaSource, MS = window.MediaSource;
+  R.env = { secureContext: window.isSecureContext, ManagedMediaSource: !!MMS, MediaSource: !!MS, AudioDecoder: typeof AudioDecoder !== 'undefined', AudioEncoder: typeof AudioEncoder !== 'undefined', OfflineAudioContext: typeof OfflineAudioContext !== 'undefined', Worker: typeof Worker !== 'undefined', WebAssembly: typeof WebAssembly !== 'undefined', audioSession: !!navigator.audioSession };
+  section('环境', Object.entries({ '安全上下文（HTTPS）': R.env.secureContext, 'ManagedMediaSource': R.env.ManagedMediaSource, 'MediaSource': R.env.MediaSource, 'WebCodecs AudioDecoder': R.env.AudioDecoder, 'WebCodecs AudioEncoder': R.env.AudioEncoder, 'OfflineAudioContext': R.env.OfflineAudioContext, 'WebAssembly': R.env.WebAssembly }));
+
+  R.mse = TYPES.map(([label, t]) => ({ label, type: t, mms: MMS ? MMS.isTypeSupported(t) : null, ms: MS ? MS.isTypeSupported(t) : null }));
+  section('ManagedMediaSource 可接收的格式', R.mse.map((x) => [x.label, x.mms === null ? '无 MMS' : x.mms]));
+  if (MS) section('MediaSource 可接收的格式', R.mse.map((x) => [x.label, x.ms]));
+
+  const a = document.createElement('audio');
+  R.canPlay = { flac: a.canPlayType('audio/flac'), alacM4a: a.canPlayType('audio/mp4; codecs="alac"'), wav: a.canPlayType('audio/wav'), opusMp4: a.canPlayType('audio/mp4; codecs="opus"'), aac: a.canPlayType('audio/mp4; codecs="mp4a.40.2"') };
+  section('原生 &lt;audio&gt; 直接播放', Object.entries(R.canPlay));
+
+  if (R.env.AudioEncoder || R.env.AudioDecoder) {
+    const enc = [], dec = [];
+    for (const [codec, label] of [['flac', 'FLAC'], ['mp4a.40.2', 'AAC-LC'], ['opus', 'Opus'], ['alac', 'ALAC'], ['pcm-s16', 'PCM s16'], ['mp3', 'MP3']]) {
+      const cfg = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 256000 };
+      try { enc.push([label, R.env.AudioEncoder ? (await AudioEncoder.isConfigSupported(cfg)).supported : '无']); } catch (e) { enc.push([label, 'error ' + e.name]); }
+      try { dec.push([label, R.env.AudioDecoder ? (await AudioDecoder.isConfigSupported({ codec, sampleRate: 48000, numberOfChannels: 2 })).supported : '无']); } catch (e) { dec.push([label, 'error ' + e.name]); }
+    }
+    R.webcodecs = { encode: Object.fromEntries(enc), decode: Object.fromEntries(dec) };
+    section('WebCodecs 编码', enc);
+    section('WebCodecs 解码', dec);
+  }
+
+  /* Chunk decode: decodeAudioData on the first ~1 MB of the test track (no secure context needed). */
+  try {
+    const t0 = performance.now();
+    const r = await fetch('/media/0', { headers: { Range: 'bytes=0-1048575' } });
+    const buf = await r.arrayBuffer();
+    const ctx = new OfflineAudioContext(2, 48000, 48000);
+    const ab = await ctx.decodeAudioData(buf);
+    R.chunkDecode = { ok: true, bytes: buf.byteLength, seconds: +ab.duration.toFixed(2), sampleRate: ab.sampleRate, channels: ab.numberOfChannels, ms: Math.round(performance.now() - t0) };
+  } catch (e) { R.chunkDecode = { ok: false, error: e.name + ': ' + e.message }; }
+  section('分块解码（前 1 MB 的 mp3）', R.chunkDecode.ok ? [['结果', true], ['解出时长', R.chunkDecode.seconds + ' s'], ['采样率 / 声道', R.chunkDecode.sampleRate + ' Hz / ' + R.chunkDecode.channels], ['耗时（含下载）', R.chunkDecode.ms + ' ms']] : [['结果', R.chunkDecode.error]]);
+
+  /* Offline PEQ throughput: 30 s of stereo noise through the 10-band profile, no realtime context. */
+  try {
+    const text = (JSON.parse(localStorage.getItem('proto.player.settings') || '{}').profileA) || 'Preamp: -4.2 dB\nFilter 1: ON LSC Fc 40 Hz Gain -3 dB Q 0.71\nFilter 2: ON PK Fc 130 Hz Gain 2.5 dB Q 0.5\nFilter 3: ON PK Fc 1500 Hz Gain -1 dB Q 0.5\nFilter 4: ON PK Fc 3460 Hz Gain 3.5 dB Q 1.7\nFilter 5: ON PK Fc 6250 Hz Gain -4.5 dB Q 7\nFilter 6: ON PK Fc 8000 Hz Gain -4 dB Q 3\nFilter 7: ON PK Fc 10000 Hz Gain 1 dB Q 2\nFilter 8: ON PK Fc 10100 Hz Gain 4 dB Q 3\nFilter 9: ON PK Fc 12100 Hz Gain -4 dB Q 8\nFilter 10: ON PK Fc 14148 Hz Gain -10 dB Q 8';
+    const prof = PEQ.parse(text), SR = 48000, SEC = 30;
+    const ctx = new OfflineAudioContext(2, SR * SEC, SR);
+    const noise = ctx.createBuffer(2, SR * SEC, SR);
+    for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.3; }
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const pre = ctx.createGain(); pre.gain.value = Math.pow(10, prof.preampDb / 20);
+    src.connect(pre);
+    let cur = pre;
+    for (const f of prof.filters) { if (!f.on) continue; const k = PEQ.coeffs(SR, f.kind, f.fc, f.gainDb, f.q); const n = ctx.createIIRFilter(k.b, k.a); cur.connect(n); cur = n; }
+    cur.connect(ctx.destination);
+    src.start();
+    const t0 = performance.now();
+    await ctx.startRendering();
+    const ms = performance.now() - t0;
+    R.offlinePeq = { ok: true, seconds: SEC, filters: prof.filters.length, ms: Math.round(ms), realtimeX: +(SEC * 1000 / ms).toFixed(1) };
+  } catch (e) { R.offlinePeq = { ok: false, error: e.name + ': ' + e.message }; }
+  section('离线 PEQ 处理速度', R.offlinePeq.ok ? [['30 秒立体声 · ' + R.offlinePeq.filters + ' 段', R.offlinePeq.ms + ' ms'], ['相当于实时的', R.offlinePeq.realtimeX + ' 倍']] : [['结果', R.offlinePeq.error]]);
+
+  try {
+    const r = await fetch('/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(R) });
+    status.textContent = '已发送：' + (await r.json()).saved;
+  } catch (e) { status.textContent = '发送失败：' + e.message; }
+  document.getElementById('run').disabled = false;
+}
+document.getElementById('run').addEventListener('click', run);
+})();
+</script>
+</body>
+</html>

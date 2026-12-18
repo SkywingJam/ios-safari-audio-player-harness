@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+# generated test tones, compiled helpers, run outputs
+engine/.cache/
+harness/.cache/
+harness/.build/
+harness/.runs/
+harness/runs.jsonl
