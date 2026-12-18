@@ -140,4 +140,4 @@ The PEQ uses the RBJ Audio EQ Cookbook biquad formulas (the same formulas Equali
 
 ## License
 
-Not chosen yet.
+[MIT](LICENSE).
